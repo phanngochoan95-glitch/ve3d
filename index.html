@@ -819,6 +819,7 @@ const DEFAULTS = {
   panelVmp: 44.33,      // Vmp tấm (V) — datasheet LONGi LR7-72HGD 620M
   roofPoly: null,       // K6-P2: vùng mái ĐA GIÁC vẽ tay [{x,z},…] (m, toạ độ nhà) — vùng mái THẬT dùng đặt pin; null = dùng nguyên mái W×L
   targetKwp: null,      // kWp mục tiêu khách yêu cầu (nhập từ ô "Công suất (kWp)") — null = không đặt mục tiêu; nhỏ hơn mức xếp được sẽ cảnh báo shortfall
+  customerInfo: null,   // F12: thông tin khách đến từ URL VCC, KHÔNG thuộc thiết kế đã lưu → reset/mở bản lưu phải xóa
 };
 const state = {
   ...DEFAULTS,
@@ -1200,6 +1201,17 @@ function truncatedGable(W, L, wallH, angleDeg, midPct, ridgePct, over) {
     { side: 1, eaveX: W / 2 + over, topX: right, runW: W / 2 - right },
   ];
   for (const sd of sideDefs) {
+    // A collapsed side is a vertical fascia, not an installable roof slope.
+    // Valid sliders can put the flat strip exactly at the wall; never divide by zero.
+    if (sd.runW <= 1e-7) {
+      const sideWall = new THREE.Mesh(quadGeometry([
+        [sd.topX, wallH, z0], [sd.topX, topY, z0],
+        [sd.topX, topY, z1], [sd.topX, wallH, z1]
+      ]), wallMat());
+      sideWall.castShadow = sideWall.receiveShadow = true;
+      extras.push(sideWall);
+      continue;
+    }
     const run = sd.runW + over;
     const yEave = wallH - over * ((topY - wallH) / sd.runW);
     const rise = topY - yEave;
@@ -1447,7 +1459,7 @@ function checkSetbackViolations() {
   for (const s of state.strings) {
     const slope = slopeByKey(s.slopeKey);
     if (!slope || (slope.key !== "bang" && slope.key !== "bang-giua")) continue;
-    const lay = layoutSlots(s.count, s.dir, slope);
+    const lay = layoutSlots(s.count, s.dir, slope, s.rot);
     const e = rotExtents(lay, s.rot);
     if (Math.abs(s.cx) + e.hu > slope.uLen / 2 - d + 1e-6 || Math.abs(s.cy) + e.hv > slope.vLen / 2 - d + 1e-6) {
       bad.push(s.id);
@@ -1661,6 +1673,7 @@ function dimLine(p1, p2, tickDir, color, label, opt = {}) {
   return grp;
 }
 let roofDimGroups = []; // P3-3: nét ghi TRÊN MÁI — tự ẩn khi camera gần ngang mặt mái (đọc như "khung lạ")
+let dimShown = true; // P3-3: trạng thái hiện/ẩn nét ghi (hysteresis) — khai báo sớm để buildDimLines áp đúng khi dựng lại
 function buildDimLines() {
   const W = state.houseW, L = state.houseL;
   const zf = L / 2 + 1.0, xr = W / 2 + 1.0;
@@ -1704,6 +1717,8 @@ function buildDimLines() {
       `${state.roofType === "bang" ? "Cao" : "Đỉnh"} ${houseApex.y.toFixed(1)} m`,
       { labelOffset: new THREE.Vector3(1.1, 0, 0) }));
   }
+  // F16: nhóm mới mặc định visible — áp lại trạng thái camera hiện tại (đang ẩn thì nhóm mới cũng ẩn)
+  for (const g of roofDimGroups) g.visible = dimShown;
 }
 
 /* ============================== Chuỗi pin ============================== */
@@ -1715,12 +1730,20 @@ function fmtKw(x) { return x.toFixed(2).replace(/\.?0+$/, ""); }
 // số tấm thực tế nằm trên mái (count có thể vượt sức chứa sau khi đổi mái/kích thước)
 function placedPanels(str) {
   const slope = slopeByKey(str.slopeKey);
-  if (!slope) return str.count;
-  const lay = layoutSlots(str.count, str.dir, slope);
-  const base = lay.fits ? str.count : lay.capacity;
-  const dis = Array.isArray(str.disabled) ? str.disabled.filter(i => i < base).length : 0;
-  return Math.max(0, base - dis);
+  if (!slope || str.constraintInvalid) return 0;
+  const lay = layoutSlots(str.count, str.dir, slope, str.rot);
+  return lay.slots.length - normalizedDisabled(str, lay.slots.length).size;
 }
+function isFlatSlope(slope) {
+  return !!slope && (slope.key === "bang" || slope.key === "bang-giua") && slope.n.y > 1 - 1e-6;
+}
+function isFlatRack(slope) { return state.mount === "khungsat" && isFlatSlope(slope); }
+function flatRackYaw(rot = 0) { return -THREE.MathUtils.degToRad(state.houseAngle + (rot || 0)); }
+function normalizedDisabled(str, limit) {
+  return new Set((Array.isArray(str.disabled) ? str.disabled : [])
+    .filter(i => Number.isInteger(i) && i >= 0 && i < limit));
+}
+const layoutProjectionCache = new WeakMap();
 // mép mái hiệu quả: khi bật hành lang an toàn gió bão (chỉ áp MÁI PHẲNG), tự lùi tối thiểu 0.40 m
 const SETBACK_M = 0.40;
 function slopeMargin(slope) {
@@ -1729,21 +1752,47 @@ function slopeMargin(slope) {
   }
   return state.edgeMargin;
 }
-function layoutSlots(count, dir, slope) {
+function layoutSlots(count, dir, slope, rot = 0) {
   const { pL, pW } = panelDims();
   const fV = dir === "doc" ? pL : pW;  // kích thước theo hướng dốc
   const fU = dir === "doc" ? pW : pL;  // kích thước ngang đỉnh
   const gap = 0.02, margin = slopeMargin(slope);
   const pitchU = fU + gap, pitchV = fV + gap;
   // chuỗi phải nằm gọn trong mái: giới hạn cả số hàng (theo dốc) lẫn số cột (theo đỉnh)
-  const maxRows = Math.max(1, Math.floor((slope.vLen - 2 * margin + gap) / (fV + gap)));
+  const empty = () => ({ slots: [], totalU: 0, totalV: 0, rows: 0, cols: 0, capacity: 0, fits: false });
+  if (!slope || ![slope.uLen, slope.vLen, fU, fV].every(v => Number.isFinite(v) && v > 0)) return empty();
+  let maxRows = Math.max(0, Math.floor((slope.vLen - 2 * margin + gap) / pitchV));
+  let flatCols = null;
+  if (isFlatRack(slope)) {
+    const a = Math.abs(Math.cos(flatRackYaw(rot))), b = Math.abs(Math.sin(flatRackYaw(rot)));
+    const c = Math.cos(THREE.MathUtils.degToRad(state.rackTilt ?? 15));
+    // Include panel thickness in the projected envelope; rack members remain within the edge margin.
+    const thickness = 0.045 * Math.sin(THREE.MathUtils.degToRad(state.rackTilt ?? 15));
+    const au = slope.uLen - 2 * margin - b * thickness;
+    const av = slope.vLen - 2 * margin - a * thickness;
+    if (au <= 0 || av <= 0) return empty();
+    const rowLimit = Math.min(512, Math.floor((Math.hypot(au, av) / c + gap) / pitchV));
+    let best = 0; maxRows = 0; flatCols = 0;
+    for (let rows = 1; rows <= rowLimit; rows++) {
+      const depth = (rows * pitchV - gap) * c;
+      if ((a < 1e-8 && b * depth > au + 1e-7) || (b < 1e-8 && a * depth > av + 1e-7)) continue;
+      let width = Infinity;
+      if (a >= 1e-8) width = Math.min(width, (au - b * depth) / a);
+      if (b >= 1e-8) width = Math.min(width, (av - a * depth) / b);
+      const cols = Math.max(0, Math.floor((width + gap) / pitchU + 1e-8));
+      if (cols * rows > best || (cols * rows === best && cols > flatCols)) {
+        best = cols * rows; maxRows = rows; flatCols = cols;
+      }
+    }
+  }
+  if (!maxRows || maxRows > 512) return empty();
   // mái thu hẹp dần lên đỉnh (mái Nhật): bề rộng khả dụng tính tại MÉP TRÊN của từng hàng
   // (nơi hẹp nhất — mép hông là đường chéo, chỉ xét tâm hàng sẽ bị tràn góc)
   const tapered = 2 * slope.uHalfAt(slope.vLen / 2) < slope.uLen - 0.01;
   const caps = [];
   for (let r = 0; r < maxRows; r++) {
     if (!tapered) {
-      caps.push(Math.max(1, Math.floor((slope.uLen - 2 * margin + gap) / (fU + gap))));
+      caps.push(flatCols ?? Math.max(0, Math.floor((slope.uLen - 2 * margin + gap) / pitchU)));
       continue;
     }
     const vTop = -slope.vLen / 2 + margin + fV + r * pitchV;
@@ -1751,7 +1800,7 @@ function layoutSlots(count, dir, slope) {
     caps.push(Math.max(0, Math.floor((usable + gap) / (fU + gap))));
   }
   const capacity = caps.reduce((a, b) => a + b, 0);
-  const shown = Math.min(count, capacity);
+  const shown = Math.max(0, Math.min(Math.floor(Number(count) || 0), capacity));
   // đếm số hàng cần dùng TRƯỚC để căn giữa khối theo chiều dốc
   // (trước đây dùng rowsUsed đang tăng dần nên khối bị đẩy lệch lên nửa hàng)
   let rowsUsed = 0;
@@ -1778,7 +1827,7 @@ function layoutSlots(count, dir, slope) {
     remaining -= m;
   }
   return {
-    slots, totalU: maxCols * pitchU - gap, totalV: rowsUsed * pitchV - gap,
+    slots, totalU: maxCols ? maxCols * pitchU - gap : 0, totalV: rowsUsed ? rowsUsed * pitchV - gap : 0,
     rows: rowsUsed, cols: maxCols, capacity, fits: shown >= count,
   };
 }
@@ -1794,9 +1843,39 @@ function rotExtents(lay, rot) {
     hv: lay.totalU / 2 * s + lay.totalV / 2 * c,
   };
 }
+// The same projected frame drives fitting, collision and the actual rack transform.
+function layoutProjection(slope, lay, rot = 0) {
+  const key = [slope.key, state.mount, state.houseAngle, state.rackTilt, rot].join(";");
+  const cached = layoutProjectionCache.get(lay);
+  if (cached && cached.key === key) return cached.value;
+  const flat = isFlatRack(slope);
+  const th = flat ? THREE.MathUtils.degToRad(state.rackTilt ?? 15) : 0;
+  const sin = Math.sin(th), cos = Math.cos(th);
+  const yaw = flatRackYaw(rot), c = Math.cos(yaw), s = Math.sin(yaw);
+  const q = new THREE.Quaternion().setFromAxisAngle(slope.n, THREE.MathUtils.degToRad(-(rot || 0)));
+  const ru = slope.u.clone().applyQuaternion(q), rv = slope.v.clone().applyQuaternion(q);
+  const points = [];
+  for (const slot of lay.slots) {
+    for (const dx of [-slot.fU / 2, slot.fU / 2]) for (const dy of [-slot.fV / 2, slot.fV / 2]) {
+      const x = slot.x + dx, y = slot.y + dy;
+      for (const thickness of [-0.0225, 0.0225]) {
+        let v;
+        if (flat) {
+          const z = y * cos + thickness * sin;
+          v = new THREE.Vector3(c * x + s * z, 0, -s * x + c * z);
+        } else v = ru.clone().multiplyScalar(x).addScaledVector(rv, y);
+        points.push({ u: v.dot(slope.u), v: v.dot(slope.v), x: v.x, z: v.z });
+      }
+    }
+  }
+  const value = { points, hu: 0, hv: 0 };
+  for (const p of points) { value.hu = Math.max(value.hu, Math.abs(p.u)); value.hv = Math.max(value.hv, Math.abs(p.v)); }
+  layoutProjectionCache.set(lay, { key, value });
+  return value;
+}
 // khoảng cách kỹ thuật / lối đi bảo trì / chống bóng che giữa các giàn
 function getRackSpacing(slope) {
-  if (state.mount === "khungsat" && slope && slope.n && slope.n.y > 0.9) {
+  if (isFlatRack(slope)) {
     const sp = Math.max(0.3, state.rackSpacing ?? 0.6);
     return { u: sp, v: Math.max(sp, 1.2) };
   }
@@ -1804,8 +1883,8 @@ function getRackSpacing(slope) {
 }
 // khung bao của 1 chuỗi ĐÃ đặt (trong hệ toạ độ mặt mái) để kiểm tra chồng lấn
 function stringFootprint(slope, str) {
-  const lay = layoutSlots(str.count, str.dir, slope);
-  const e = rotExtents(lay, str.rot);
+  const lay = layoutSlots(str.count, str.dir, slope, str.rot);
+  const e = layoutProjection(slope, lay, str.rot);
   const sp = getRackSpacing(slope);
   return { cx: str.cx, cy: str.cy, hu: e.hu + sp.u / 2, hv: e.hv + sp.v / 2 };
 }
@@ -1834,7 +1913,7 @@ function otherFootprints(slope, exceptId) {
 }
 // khối tấm `lay` (xoay `rot`) đặt tại (cx,cy) có đè lên chuỗi khác hoặc vật cản không
 function collides(cx, cy, lay, fps, rot = 0, slope = null) {
-  const e = rotExtents(lay, rot);
+  const e = slope ? layoutProjection(slope, lay, rot) : rotExtents(lay, rot);
   const sp = getRackSpacing(slope);
   const hu = e.hu + sp.u / 2, hv = e.hv + sp.v / 2;
   return fps.some(f => {
@@ -1866,50 +1945,125 @@ function pointInPoly(x, z, pts) {
   let inside = false;
   for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
     const pi = pts[i], pj = pts[j];
+    const cross = (x - pi.x) * (pj.z - pi.z) - (z - pi.z) * (pj.x - pi.x);
+    if (Math.abs(cross) < 1e-7 && x >= Math.min(pi.x, pj.x) - 1e-7 && x <= Math.max(pi.x, pj.x) + 1e-7
+      && z >= Math.min(pi.z, pj.z) - 1e-7 && z <= Math.max(pi.z, pj.z) + 1e-7) return true;
     if ((pi.z > z) !== (pj.z > z) && x < ((pj.x - pi.x) * (z - pi.z)) / (pj.z - pi.z) + pi.x) inside = !inside;
   }
   return inside;
+}
+function segmentCuts(a, b, c, d) {
+  const rx = b.x - a.x, rz = b.z - a.z, sx = d.x - c.x, sz = d.z - c.z;
+  const det = rx * sz - rz * sx, qx = c.x - a.x, qz = c.z - a.z;
+  if (Math.abs(det) > 1e-9) {
+    const t = (qx * sz - qz * sx) / det, u = (qx * rz - qz * rx) / det;
+    return t >= -1e-7 && t <= 1 + 1e-7 && u >= -1e-7 && u <= 1 + 1e-7 ? [Math.max(0, Math.min(1, t))] : [];
+  }
+  if (Math.abs(qx * rz - qz * rx) > 1e-7) return [];
+  const rr = rx * rx + rz * rz;
+  if (rr < 1e-12) return [];
+  const ts = [((c.x - a.x) * rx + (c.z - a.z) * rz) / rr, ((d.x - a.x) * rx + (d.z - a.z) * rz) / rr].sort((x, y) => x - y);
+  return ts[1] < -1e-7 || ts[0] > 1 + 1e-7 ? [] : [Math.max(0, ts[0]), Math.min(1, ts[1])];
+}
+function normalizeRoofPoly(pts) {
+  if (!Array.isArray(pts) || pts.length < 3 || pts.length > 256) return null;
+  const p = pts.map(v => ({ x: Number(v?.x), z: Number(v?.z) }));
+  if (!p.every(v => Number.isFinite(v.x) && Number.isFinite(v.z) && Math.abs(v.x) <= 30 && Math.abs(v.z) <= 30)) return null;
+  if (Math.hypot(p[0].x - p.at(-1).x, p[0].z - p.at(-1).z) < 1e-7) p.pop();
+  if (p.length < 3 || polyAreaM2(p) < 1e-5) return null;
+  for (let i = 0; i < p.length; i++) {
+    const ni = (i + 1) % p.length;
+    if (Math.hypot(p[i].x - p[ni].x, p[i].z - p[ni].z) < 1e-7) return null;
+    for (let j = i + 1; j < p.length; j++) {
+      const nj = (j + 1) % p.length;
+      if (j === ni || nj === i) continue;
+      if (segmentCuts(p[i], p[ni], p[j], p[nj]).length) return null;
+    }
+  }
+  return p;
+}
+function convexHull2(points) {
+  const ps = points.map(p => ({ x: p.x, z: p.z })).sort((a, b) => a.x - b.x || a.z - b.z)
+    .filter((p, i, a) => !i || Math.hypot(p.x - a[i - 1].x, p.z - a[i - 1].z) > 1e-8);
+  if (ps.length <= 2) return ps;
+  const turn = (a, b, c) => (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x);
+  const low = [], high = [];
+  for (const p of ps) { while (low.length > 1 && turn(low.at(-2), low.at(-1), p) <= 1e-9) low.pop(); low.push(p); }
+  for (const p of [...ps].reverse()) { while (high.length > 1 && turn(high.at(-2), high.at(-1), p) <= 1e-9) high.pop(); high.push(p); }
+  return low.slice(0, -1).concat(high.slice(0, -1));
+}
+function polygonContains(inner, outer) {
+  if (inner.length < 3 || !inner.every(p => pointInPoly(p.x, p.z, outer))) return false;
+  for (let i = 0; i < inner.length; i++) {
+    const a = inner[i], b = inner[(i + 1) % inner.length];
+    const cuts = [0, 1];
+    for (let j = 0; j < outer.length; j++) cuts.push(...segmentCuts(a, b, outer[j], outer[(j + 1) % outer.length]));
+    cuts.sort((x, y) => x - y);
+    for (let j = 1; j < cuts.length; j++) {
+      const t = (cuts[j - 1] + cuts[j]) / 2;
+      if (!pointInPoly(a.x + t * (b.x - a.x), a.z + t * (b.z - a.z), outer)) return false;
+    }
+  }
+  return true;
 }
 // khối tấm (khung bao quanh cx,cy trong hệ mặt mái) chiếu về mặt bằng nhà có nằm trong đa giác không —
 // lấy 9 mẫu điểm (4 góc + 4 giữa cạnh + tâm) nên notch lõm nhỏ cũng bị phát hiện
 function polySlotOK(slope, cx, cy, lay, rot = 0) {
   const poly = state.roofPoly;
   if (!Array.isArray(poly) || poly.length < 3) return true;
-  const e = (rot % 180) === 0 ? { hu: lay.totalU / 2, hv: lay.totalV / 2 } : rotExtents(lay, rot);
-  const o = slope.origin, u = slope.u, v = slope.v;
-  for (let du = -1; du <= 1; du++) {
-    for (let dv = -1; dv <= 1; dv++) {
-      const su = cx + du * e.hu, sv = cy + dv * e.hv;
-      const hx = o.x + u.x * su + v.x * sv, hz = o.z + u.z * su + v.z * sv;
-      if (!pointInPoly(hx, hz, poly)) return false;
-    }
-  }
-  return true;
+  const ox = slope.origin.x + slope.u.x * cx + slope.v.x * cy;
+  const oz = slope.origin.z + slope.u.z * cx + slope.v.z * cy;
+  const points = layoutProjection(slope, lay, rot).points;
+  return polygonContains(convexHull2(points).map(p => ({ x: ox + p.x, z: oz + p.z })), poly);
 }
 // Diện tích CHIẾU BẰNG của vùng đặt pin: có đa giác vẽ tay thì đúng vùng đó, không thì là
 // toàn bộ mặt mái chiếu xuống đất (KẾ CẢ PHẦN ĐỖ RA ngoài bìa tường — trước đây payload gửi
 // W×L bìa nhà nên lệch ~23% so với mái thật, fix P2). Mái thu hẹp (Nhật) lấy bề rộng trung bình hình thang.
-function roofPlanAreaM2(ignorePoly = false) {
-  if (!ignorePoly && Array.isArray(state.roofPoly) && state.roofPoly.length >= 3) return polyAreaM2(state.roofPoly);
-  let a = 0;
-  for (const sl of slopes) {
-    const tapered = 2 * sl.uHalfAt(sl.vLen / 2) < sl.uLen - 0.01;
-    const avgU = tapered ? (sl.uLen + 2 * sl.uHalfAt(sl.vLen / 2)) / 2 : sl.uLen;
-    a += avgU * sl.vLen * sl.n.y; // n.y = cos(góc nghiêng) → chiếu xuống mặt phẳng ngang
+function clipConvex(subject, clip) {
+  let output = subject;
+  const signed = clip.reduce((a, p, i) => a + p.x * clip[(i + 1) % clip.length].z - clip[(i + 1) % clip.length].x * p.z, 0);
+  const side = signed >= 0 ? 1 : -1;
+  for (let i = 0; i < clip.length && output.length; i++) {
+    const a = clip[i], b = clip[(i + 1) % clip.length], input = output; output = [];
+    const d = p => side * ((b.x - a.x) * (p.z - a.z) - (b.z - a.z) * (p.x - a.x));
+    let prev = input.at(-1), dp = d(prev);
+    for (const cur of input) {
+      const dc = d(cur);
+      if ((dc >= -1e-8) !== (dp >= -1e-8)) {
+        const t = dp / (dp - dc);
+        output.push({ x: prev.x + t * (cur.x - prev.x), z: prev.z + t * (cur.z - prev.z) });
+      }
+      if (dc >= -1e-8) output.push(cur);
+      prev = cur; dp = dc;
+    }
   }
-  return a;
+  return output;
+}
+function roofPlanAreaM2(ignorePoly = false) {
+  const poly = !ignorePoly && state.roofPoly;
+  const triangles = poly ? THREE.ShapeUtils.triangulateShape(poly.map(p => new THREE.Vector2(p.x, p.z)), []) : null;
+  let area = 0;
+  for (const slope of slopes) {
+    const vv = slope.vLen / 2;
+    const uv = [[-slope.uHalfAt(-vv), -vv], [slope.uHalfAt(-vv), -vv], [slope.uHalfAt(vv), vv], [-slope.uHalfAt(vv), vv]];
+    const footprint = uv.map(([u, v]) => ({ x: slope.origin.x + slope.u.x * u + slope.v.x * v, z: slope.origin.z + slope.u.z * u + slope.v.z * v }));
+    if (poly) for (const tri of triangles) area += polyAreaM2(clipConvex(tri.map(i => poly[i]), footprint));
+    else area += polyAreaM2(footprint);
+  }
+  return area;
 }
 // áp dụng vùng mái đa giác (editor Save / test / URL): lưu state, TẮT chuỗi nằm ngoài,
 // dựng viền 3D và làm mới UI. Trả về true nếu đa giác hợp lệ (≥3 điểm).
 function applyRoofPoly(pts) {
-  const ok = Array.isArray(pts) && pts.length >= 3 && pts.every(p => p && Number.isFinite(+p.x) && Number.isFinite(+p.z));
-  state.roofPoly = ok ? pts.map(p => ({ x: +p.x, z: +p.z })) : null;
+  const normalized = normalizeRoofPoly(pts), ok = !!normalized;
+  if (pts != null && !ok) { notify("Vùng mái không hợp lệ: cần đa giác đơn, không tự cắt và có diện tích dương.", "warn"); return false; }
+  state.roofPoly = normalized;
   if (ok) {
     let off = 0;
     for (const s of state.strings) {
       const slope = slopeByKey(s.slopeKey);
       if (!slope) continue;
-      const lay = layoutSlots(s.count, s.dir, slope);
+      const lay = layoutSlots(s.count, s.dir, slope, s.rot);
       if (lay && !polySlotOK(slope, s.cx, s.cy, lay, s.rot)) {
         s.disabled = Array.from({ length: s.count }, (_, i) => i);
         off++;
@@ -1922,6 +2076,7 @@ function applyRoofPoly(pts) {
     // "Về nguyên mái" = bỏ hẳn giới hạn (mái đỗ ra ngoài bìa tường W×L nên polygon W×L là THIẾU diện tích — fix P1)
     notify("✓ Đã trả về nguyên mái — toàn bộ mặt mái (kể cả phần đỗ ra) dùng được lại. Chuỗi đang tắt: chọn chuỗi rồi bấm ↺ Khôi phục đủ tấm.", "ok");
   }
+  rebuildStringGroups();
   rebuildPolyOutline();
   refreshAll();
   return !!ok;
@@ -1959,30 +2114,10 @@ function rebuildPolyOutline() {
 // khối tấm có nằm gọn trong mặt mái không (mái Nhật: xét bề rộng tại đúng hàng của tấm)
 // rot = 0 → kiểm tra từng hàng (chính xác với mái hình thang); rot ≠ 0 → khung bao xoay, xét 4 góc
 function insideRoof(slope, cx, cy, lay, rot = 0) {
-  const margin = slopeMargin(slope);
-  if ((rot % 180) === 0) {
-    if (lay.totalU > slope.uLen - 2 * margin + 1e-6) return false;
-    if (lay.totalV > slope.vLen - 2 * margin + 1e-6) return false;
-    const tapered = 2 * slope.uHalfAt(slope.vLen / 2) < slope.uLen - 0.01;
-    if (!tapered) {
-      const fits = Math.abs(cx) + lay.totalU / 2 <= slope.uLen / 2 - margin + 1e-6
-          && Math.abs(cy) + lay.totalV / 2 <= slope.vLen / 2 - margin + 1e-6;
-      return fits && polySlotOK(slope, cx, cy, lay, rot); // K6-P2: tôn trọng vùng mái đa giác (nếu có)
-    }
-    for (const s of lay.slots) {
-      const vTop = cy + s.y + s.fV / 2;
-      if (vTop > slope.vLen / 2 - margin + 1e-6) return false;
-      if (cy + s.y - s.fV / 2 < -slope.vLen / 2 + margin - 1e-6) return false;
-      if (Math.abs(cx + s.x) + s.fU / 2 > slope.uHalfAt(vTop) - margin + 1e-6) return false;
-    }
-    return polySlotOK(slope, cx, cy, lay, rot); // K6-P2: tôn trọng vùng mái đa giác (nếu có)
-  }
-  // mái là đa giác lồi → khối chữ nhật xoay nằm trong mái khi và chỉ khi 4 góc khung bao nằm trong
-  const e = rotExtents(lay, rot);
-  for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-    if (!pointInRoof(slope, cx + sx * e.hu, cy + sy * e.hv, margin)) return false;
-  }
-  return polySlotOK(slope, cx, cy, lay, rot); // K6-P2: tôn trọng vùng mái đa giác (nếu có)
+  if (!lay.slots.length || !Number.isFinite(cx) || !Number.isFinite(cy)) return false;
+  const margin = slopeMargin(slope), projection = layoutProjection(slope, lay, rot);
+  return projection.points.every(p => pointInRoof(slope, cx + p.u, cy + p.v, margin))
+    && polySlotOK(slope, cx, cy, lay, rot);
 }
 // tìm vị trí trống cho khối `lay` tấm: ưu tiên giữa mái rồi mới dạt ra (mái Nhật hẹp dần
 // lên đỉnh nên đặt lệch lên trên dễ tràn hông; quét từ giữa ra luôn chọn được chỗ rộng nhất).
@@ -1990,10 +2125,10 @@ function insideRoof(slope, cx, cy, lay, rot = 0) {
 // nhất — bóng đổ tum dài về phía Bắc (đông chí 9–15h) nên "xa nhất" thường rơi vào phía nắng,
 // giảm đáng kể suy hao che bóng so với đặt ngay cạnh vật cản. Không có vật cản giữ nguyên
 // hành vi cũ (trả kết quả đầu tiên quét từ giữa) để không lệch các layout chuẩn đã kiểm định.
-function findFreeSpot(slope, lay, rot = 0) {
+function findFreeSpot(slope, lay, rot = 0, reserved = null) {
   const margin = slopeMargin(slope), step = 0.08;
-  const fps = otherFootprints(slope, null);
-  const e = rotExtents(lay, rot);
+  const fps = reserved || otherFootprints(slope, null);
+  const e = layoutProjection(slope, lay, rot);
   const sp = getRackSpacing(slope);
   const maxCx = slope.uLen / 2 - margin - e.hu;
   const maxCy = slope.vLen / 2 - margin - e.hv;
@@ -2144,27 +2279,33 @@ function edgeLines(centers, size, inset) {
 // rail luôn nằm dưới cạnh được kẹp, không bao giờ vắt ngang thân tấm) + kẹp mid/biên mô phỏng,
 // giằng chéo chữ X ở 2 cột biên. Cả chuỗi nằm trên 1 mặt phẳng nghiêng rackTilt (azimuth cố định
 // hướng Nam — xem makeStringMesh); đáy rail (yu) nâng theo rackH.
+function rackMember(parent, mesh, kind, length = 0, clampType = null) {
+  mesh.userData.bomKind = kind;
+  mesh.userData.bomLength = length;
+  if (clampType) mesh.userData.bomClampType = clampType;
+  mesh.castShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
 function buildFlatRack(g, tilt, totalU, totalV, slots, k) {
   const th = THREE.MathUtils.degToRad(state.rackTilt ?? 15);
   const sin = Math.sin(th), cos = Math.cos(th);
-  const halfZ = (totalV / 2) * cos;               // nửa sâu chuỗi trong hệ group (co lại vì mặt nghiêng)
-  const zRow = Math.max(0.4, halfZ - 0.25);       // hàng cột đặt cách mép 0.25m giúp mở rộng khoảng cách chân cột trước - sau
-  const rows = [-zRow, zRow];
-  if (halfZ > 3.4) rows.push(0);                  // chuỗi rất dài (nhiều hàng pin) mới thêm hàng cột giữa
+  const halfZ = (totalV / 2) * cos;
+  const zRow = Math.max(0.4, halfZ - 0.25);
   const baseH = Math.max(0.2, state.rackH ?? 0.4);
-  const yu = baseH * cos + halfZ * sin;           // tâm nâng tại pivot để mép thấp nhất (z = halfZ) cách sàn đúng baseH
-  const lift = yu + 0.115;                        // +0.115 = dầm hộp 0.08 nằm giữa đỉnh cột và đáy rail
-  // V1.25: công thức yAt GIỮ NGUYÊN dù tilt.rotation.x lật thành −θ — azPhi(≈π) đưa mép CAO
-  // (+Z_local) về −z hệ group (Bắc) nên cột CAO ở −zRow tự khớp đầu cao rail. Đo thực nghiệm
-  // test-v125 t3: đỉnh cột sát rail ≤ 0.15m; mirror dấu yAt ngược lại làm cột đâm xuyên pin.
-  const yAt = z => (yu - z * sin) / cos;          // cao độ đáy rail tại z' hệ group
-  const portrait = slots[0] ? slots[0].fV >= slots[0].fU : true; // tấm dọc: cạnh dài chạy theo dốc
+  // Rack root is horizontal with +Z facing South; only the panel/rail child tilts.
+  // Height belongs to the child translation, not panel-local Y (which shifts the footprint).
+  const centerY = totalV / 2 * sin + Math.max(baseH + 0.115, 0.4);
+  tilt.rotation.x = th;
+  tilt.position.y = centerY;
+  const railBottomAt = z => centerY - 0.0825 / cos - z * Math.tan(th);
+  const portrait = slots[0] ? slots[0].fV >= slots[0].fU : true;
   const xsSlot = [...new Set(slots.map(s => Math.round(s.x * 1000) / 1000))].sort((a, b) => a - b);
   const ysSlot = [...new Set(slots.map(s => Math.round(s.y * 1000) / 1000))].sort((a, b) => a - b);
   const fU = slots[0] ? slots[0].fU : 1.134;
   const fV = slots[0] ? slots[0].fV : 2.382;
-  // Nhịp bước cột chuẩn kết cấu thực tế: khẩu độ thép hộp 2.5m - 3.2m
-  // Chuỗi hẹp (<= 3.5m) chỉ cần đúng 2 cột ở 2 biên; chuỗi rộng hơn mới chia thêm cột giữa
+  const rows = portrait ? [-zRow, zRow] : edgeLines(ysSlot, fV, 0.12).map(z => z * cos - 0.0525 * sin);
+  if (portrait && halfZ > 3.4) rows.push(0);
   const nCol = totalU <= 3.5 ? 1 : Math.max(1, Math.round(totalU / 3.0));
   const xs = [];
   const edgeIndent = Math.min(0.25, totalU * 0.1);
@@ -2173,36 +2314,40 @@ function buildFlatRack(g, tilt, totalU, totalV, slots, k) {
     for (const x of xs) {
       const foot = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.2, 0.26), BALLAST_MAT);
       foot.position.set(x, 0.1, r);
-      foot.castShadow = foot.receiveShadow = true;
-      g.add(foot);
+      foot.receiveShadow = true;
+      foot.userData.bomFeetType = "baseplate";
+      rackMember(g, foot, "feet");
       const plate = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.02, 0.16), RACK_MAT); // bản mã liên kết chân cột
       plate.position.set(x, 0.21, r);
-      plate.castShadow = true;
       g.add(plate);
-      const top = yAt(r) - 0.05;
-      if (top > 0.18) g.add(barBetween(new THREE.Vector3(x, 0.14, r), new THREE.Vector3(x, top, r), 0.038)); // cột ống D76 khớp BOM
+      const top = railBottomAt(r) - 0.08;
+      if (top > 0.22) rackMember(g, barBetween(new THREE.Vector3(x, 0.22, r), new THREE.Vector3(x, top, r), 0.038), "cotD", top - 0.22);
     }
     // dầm ngang HỘP 40×80 chạy trên đỉnh cột mỗi hàng (trước đây là thanh tròn r0.04 sai tiết diện)
     const beam = new THREE.Mesh(new THREE.BoxGeometry(xs[xs.length - 1] - xs[0], 0.08, 0.04), RACK_MAT);
-    beam.position.set((xs[0] + xs[xs.length - 1]) / 2, yAt(r) + 0.02, r);
-    beam.castShadow = true;
-    g.add(beam);
+    beam.position.set((xs[0] + xs[xs.length - 1]) / 2, railBottomAt(r) - 0.04, r);
+    rackMember(g, beam, "dam4x8", xs[xs.length - 1] - xs[0]);
   }
   // giằng chéo chữ X nối 2 hàng cột tại cột biên trái/phải (chỉ hiện khi giàn cao >= 0.6m để tránh rối mắt)
   if (baseH >= 0.6) {
     for (const x of [xs[0], xs[xs.length - 1]]) {
-      g.add(barBetween(new THREE.Vector3(x, 0.15, zRow), new THREE.Vector3(x, yAt(-zRow) - 0.05, -zRow), 0.028));
-      g.add(barBetween(new THREE.Vector3(x, 0.15, -zRow), new THREE.Vector3(x, yAt(zRow) - 0.05, zRow), 0.028));
+      const za = Math.min(...rows), zb = Math.max(...rows);
+      for (const [z0, z1] of [[za, zb], [zb, za]]) {
+        const a = new THREE.Vector3(x, 0.22, z0), b = new THREE.Vector3(x, railBottomAt(z1) - 0.08, z1);
+        rackMember(g, barBetween(a, b, 0.028), "giangCheo", a.distanceTo(b));
+      }
     }
   }
   // nếu giàn rất cao (baseH >= 1.6m): thêm giằng ngang tăng cứng tầng trung
   if (baseH >= 1.6) {
     const midY = baseH * 0.55;
     for (const r of rows) {
-      g.add(barBetween(new THREE.Vector3(xs[0], midY, r), new THREE.Vector3(xs[xs.length - 1], midY, r), 0.035));
+      const a = new THREE.Vector3(xs[0], midY, r), b = new THREE.Vector3(xs[xs.length - 1], midY, r);
+      rackMember(g, barBetween(a, b, 0.035), "giangCheo", a.distanceTo(b));
     }
     for (const x of [xs[0], xs[xs.length - 1]]) {
-      g.add(barBetween(new THREE.Vector3(x, midY, zRow), new THREE.Vector3(x, midY, -zRow), 0.035));
+      const a = new THREE.Vector3(x, midY, Math.min(...rows)), b = new THREE.Vector3(x, midY, Math.max(...rows));
+      rackMember(g, barBetween(a, b, 0.035), "giangCheo", a.distanceTo(b));
     }
   }
   // rail CHẠY SONG SONG CẠNH DÀI TẤM, nằm gầm pin (nắp rail chạm đáy tấm):
@@ -2212,36 +2357,30 @@ function buildFlatRack(g, tilt, totalU, totalV, slots, k) {
     const railLen = (2 * zRow + 0.1) / cos;
     for (const x of edgeLines(xsSlot, fU, 0.12)) {
       const rail = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.06, railLen), RACK_MAT);
-      rail.position.set(x, lift - 0.0525, 0);
-      rail.castShadow = true;
-      tilt.add(rail);
+      rail.position.set(x, -0.0525, 0);
+      rackMember(tilt, rail, "rail3x6", railLen);
       for (const cz of edgeLines(ysSlot, fV, 0.12)) {
         const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.06, 0.07), RACK_MAT);
-        clamp.position.set(x, lift - 0.005, cz * k);
-        clamp.castShadow = true;
-        tilt.add(clamp);
+        clamp.position.set(x, -0.005, cz);
+        const edge = Math.abs(x - edgeLines(xsSlot, fU, 0.12)[0]) < 1e-7 || Math.abs(x - edgeLines(xsSlot, fU, 0.12).at(-1)) < 1e-7;
+        rackMember(tilt, clamp, "clamp", 0, edge ? "end" : "mid");
       }
     }
   } else {
     for (const zc of edgeLines(ysSlot, fV, 0.12)) {
       const rail = new THREE.Mesh(new THREE.BoxGeometry(totalU + 0.2, 0.06, 0.07), RACK_MAT);
-      rail.position.set(0, lift - 0.0525, zc * k);
-      rail.castShadow = true;
-      tilt.add(rail);
-      // chân đỡ ngắn dưới rail tại 3 vị trí u (dầm chính không chạy qua biên hàng)
-      for (const px of [-totalU / 2 + 0.3, 0, totalU / 2 - 0.3]) {
-        if (lift - 0.0825 > 0.2) tilt.add(barBetween(new THREE.Vector3(px, 0.14, zc * k), new THREE.Vector3(px, lift - 0.0825, zc * k), 0.038));
-      }
+      rail.position.set(0, -0.0525, zc);
+      rackMember(tilt, rail, "rail3x6", totalU + 0.2);
       for (const cx of edgeLines(xsSlot, fU, 0.12)) {
         const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.06, 0.07), RACK_MAT);
-        clamp.position.set(cx, lift - 0.005, zc * k);
-        clamp.castShadow = true;
-        tilt.add(clamp);
+        clamp.position.set(cx, -0.005, zc);
+        const edges = edgeLines(ysSlot, fV, 0.12);
+        rackMember(tilt, clamp, "clamp", 0, Math.abs(zc - edges[0]) < 1e-7 || Math.abs(zc - edges.at(-1)) < 1e-7 ? "end" : "mid");
       }
     }
   }
-  const selH = yAt(-zRow) + 0.3;
-  return { lift, selH, selY: selH / 2 - 0.12 };
+  const selH = centerY + totalV / 2 * sin + 0.2;
+  return { lift: 0, selH, selY: selH / 2 - 0.02 };
 }
 // Giàn ÁP MÁI trên mái dốc (tôn, ngói, Nhật): thực tế KHÔNG làm giàn cao trên mái dốc —
 // rail bắt vít vào đỉnh sóng tôn/quản ngói qua L-feet ngắn, pin SÁT MÁI theo đúng dốc
@@ -2261,7 +2400,8 @@ function buildSlopedRack(tilt, totalU, totalV, slots, lift, k) {
     const plate = new THREE.Mesh(new THREE.BoxGeometry(alongU ? 0.17 : 0.12, 0.016, alongU ? 0.12 : 0.17), RACK_MAT);
     plate.position.set(fx, 0.012, fz);
     plate.castShadow = true;
-    tilt.add(plate);
+    plate.userData.bomFeetType = "lfeet";
+    rackMember(tilt, plate, "feet");
     const leg = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.0325, 0.04), RACK_MAT);
     leg.position.set(fx, 0.0363, fz);
     leg.castShadow = true;
@@ -2271,7 +2411,9 @@ function buildSlopedRack(tilt, totalU, totalV, slots, lift, k) {
     const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.06, 0.07), RACK_MAT);
     clamp.position.set(cx, lift, cz);
     clamp.castShadow = true;
-    tilt.add(clamp);
+    const edges = portrait ? edgeLines(xsSlot, fU, 0.12) : edgeLines(ysSlot, fV, 0.12);
+    const v = portrait ? cx : cz / k;
+    rackMember(tilt, clamp, "clamp", 0, Math.abs(v - edges[0]) < 1e-7 || Math.abs(v - edges.at(-1)) < 1e-7 ? "end" : "mid");
   };
   if (portrait) {
     // rail DỌC chạy theo dốc, đặt tại biên giữa các cột tấm (kẹp cạnh dài chuẩn) + 2 rail biên
@@ -2279,7 +2421,7 @@ function buildSlopedRack(tilt, totalU, totalV, slots, lift, k) {
       const rail = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.045, totalV + 0.1), RACK_MAT);
       rail.position.set(x, lift - 0.045, 0);
       rail.castShadow = true;
-      tilt.add(rail);
+      rackMember(tilt, rail, "rail3x6", totalV + 0.1);
       const nFeet = Math.max(2, Math.round((totalV + 0.1) / 1.4));
       for (let fi = 0; fi <= nFeet; fi++) {
         addFoot(x, (-totalV / 2 - 0.05 + (totalV + 0.1) * (fi / nFeet)) * k, false);
@@ -2292,7 +2434,7 @@ function buildSlopedRack(tilt, totalU, totalV, slots, lift, k) {
       const rail = new THREE.Mesh(new THREE.BoxGeometry(totalU + 0.1, 0.045, 0.05), RACK_MAT);
       rail.position.set(0, lift - 0.045, zc * k);
       rail.castShadow = true;
-      tilt.add(rail);
+      rackMember(tilt, rail, "rail3x6", totalU + 0.1);
       const nFeet = Math.max(2, Math.round((totalU + 0.1) / 1.4));
       for (let fi = 0; fi <= nFeet; fi++) {
         addFoot((-totalU / 2 - 0.05 + (totalU + 0.1) * (fi / nFeet)), zc * k, true);
@@ -2304,8 +2446,9 @@ function buildSlopedRack(tilt, totalU, totalV, slots, lift, k) {
 
 function makeStringMesh(str) {
   const slope = slopeByKey(str.slopeKey);
-  if (!slope) return null;
-  const { slots, totalU, totalV } = layoutSlots(str.count, str.dir, slope);
+  if (!slope || str.constraintInvalid) return null;
+  const { slots, totalU, totalV } = layoutSlots(str.count, str.dir, slope, str.rot);
+  if (!slots.length) return null;
   const g = new THREE.Group();
   // basis phải-hands: X=u, Y=n, Z=w (w = u×n); hệ số k đổi dấu trục dốc nếu w ngược chiều v
   const w = new THREE.Vector3().crossVectors(slope.u, slope.n);
@@ -2316,31 +2459,28 @@ function makeStringMesh(str) {
 
   const tilt = new THREE.Group();
   let tiltAngle = 0, lift = 0.06, selDepth = 0.35, selY = 0;
-  const isFlat = slope.n.y > 0.9;
+  const isFlat = isFlatSlope(slope);
+  const disabledSet = normalizedDisabled(str, slots.length);
+  const activeSlots = slots.filter((_, i) => !disabledSet.has(i));
   if (state.mount === "khungsat") {
     if (isFlat) {
       tiltAngle = THREE.MathUtils.degToRad(state.rackTilt ?? 15);
-      // Azimuth CỐ ĐỊNH hướng Nam: khung đứng trên mái bằng không quay theo nhà —
-      // bù houseAngle bằng quay quanh pháp tuyến (Euler YXZ: az trước, nghiêng sau).
-      // rotation.x = −θ NÂNG mép +Z_local (ma trận: (0,0,1)→(0,+sinθ,cosθ)) — chú ý
-      // dấu ngược: bản V1.24 dùng +θ là HẠ mép +Z, azPhi đưa nhầm mép hạ về Bắc →
-      // pin quay theo nhà (nhà Bắc → pin BẮC, đánh giá V3 17-11 phát hiện qua pháp tuyến).
-      // Giờ: mép CAO (+Z_local) được azPhi đưa về BẮC thế giới → mặt pin luôn hướng Nam
-      // bất kể houseAngle. Normal kỳ vọng (0, cosθ, +sinθ) — n.z > 0 ở mọi góc nhà.
-      const northWorld = new THREE.Vector3(0, 0, -1);
-      const northHouse = northWorld.applyAxisAngle(new THREE.Vector3(0, 1, 0), -THREE.MathUtils.degToRad(state.houseAngle));
-      const northPlane = northHouse.clone().addScaledVector(slope.n, -northHouse.dot(slope.n)); // chiếu lên mặt mái
-      const azPhi = Math.atan2(northPlane.dot(slope.u), northPlane.dot(w)); // góc đưa mép CAO (+Z_local) về Bắc
-      tilt.rotation.order = "YXZ";
-      tilt.rotation.set(-tiltAngle, azPhi, 0);
-      const rack = buildFlatRack(g, tilt, totalU, totalV, slots, k);
-      lift = rack.lift; selDepth = rack.selH; selY = rack.selY;
-    } else {
+      // One horizontal rack frame carries every member, with world +Z pointing South.
+      g.rotation.set(0, flatRackYaw(str.rot), 0);
+      tilt.rotation.x = tiltAngle;
+      tilt.position.y = totalV / 2 * Math.sin(tiltAngle) + Math.max((state.rackH ?? 0.4) + 0.115, 0.4);
+      lift = 0;
+      selDepth = tilt.position.y + totalV / 2 * Math.sin(tiltAngle) + 0.2; selY = selDepth / 2 - 0.02;
+      if (activeSlots.length) {
+        const rack = buildFlatRack(g, tilt, totalU, totalV, activeSlots, k);
+        selDepth = rack.selH; selY = rack.selY;
+      }
+    } else if (!isFlat && activeSlots.length) {
       // Mái dốc "có khung sắt" = giàn ÁP MÁI sát mái (rail + L-feet ~12cm, theo dốc mái)
       // — thực tế không ai làm giàn cao trên mái tôn/ngói (fix phản hồi người dùng)
       lift = FLUSH_LIFT;
       selDepth = lift + 0.25; selY = lift / 2;
-      buildSlopedRack(tilt, totalU, totalV, slots, lift, k);
+      buildSlopedRack(tilt, totalU, totalV, activeSlots, lift, k);
       tilt.rotation.x = tiltAngle; // 0 — pin theo đúng dốc mái
     }
   } else {
@@ -2348,7 +2488,6 @@ function makeStringMesh(str) {
   }
   g.add(tilt);
 
-  const disabledSet = new Set(str.disabled || []);
   for (let i = 0; i < slots.length; i++) {
     const s = slots[i];
     const isDisabled = disabledSet.has(i);
@@ -2379,7 +2518,7 @@ function makeStringMesh(str) {
   }
   // khung chọn (nổi khung xanh quanh chuỗi đang chọn)
   const sel = new THREE.LineSegments(
-    new THREE.EdgesGeometry(new THREE.BoxGeometry(totalU + 0.12, totalV + 0.12, selDepth)),
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(totalU + 0.12, totalV * (isFlatRack(slope) ? Math.cos(tiltAngle) : 1) + 0.12, selDepth)),
     new THREE.LineBasicMaterial({ color: 0x1473e6 })
   );
   sel.rotation.x = Math.PI / 2;
@@ -2390,24 +2529,48 @@ function makeStringMesh(str) {
 
   g.position.copy(stringOrigin(slope, str.cx, str.cy));
   // xoay chuỗi trong mặt mái: quay quanh pháp tuyến
-  if (str.rot) {
+  if (str.rot && !isFlatRack(slope)) {
     const q = new THREE.Quaternion().setFromAxisAngle(slope.n, THREE.MathUtils.degToRad(-str.rot));
     g.quaternion.premultiply(q);
   }
   return g;
 }
+function revalidateStrings() {
+  const reserved = new Map();
+  for (const slope of slopes) reserved.set(slope.key, otherFootprints(slope, null).filter(f => f.isObstacle));
+  for (const str of state.strings) {
+    str.constraintInvalid = null;
+    const slope = slopeByKey(str.slopeKey);
+    if (!slope) { str.constraintInvalid = "Mặt mái không còn tồn tại"; continue; }
+    const lay = layoutSlots(str.count, str.dir, slope, str.rot), fps = reserved.get(slope.key);
+    if (!lay.slots.length) { str.constraintInvalid = "Mặt mái không đủ chỗ cho một tấm"; continue; }
+    const valid = p => insideRoof(slope, p.cx, p.cy, lay, str.rot) && !collides(p.cx, p.cy, lay, fps, str.rot, slope);
+    let spot = { cx: str.cx, cy: str.cy };
+    if (!valid(spot)) {
+      spot = clampSpot(slope, lay, str.cx, str.cy, str.rot);
+      if (!valid(spot)) spot = findFreeSpot(slope, lay, str.rot, fps);
+    }
+    if (!spot) { str.constraintInvalid = "Không còn vị trí hợp lệ trong mái/vùng đặt hoặc đang vướng vật cản"; continue; }
+    str.cx = spot.cx; str.cy = spot.cy;
+    if (lay.slots.length > normalizedDisabled(str, lay.slots.length).size) fps.push(stringFootprint(slope, str));
+  }
+}
+function getLayoutWarnings() {
+  return state.strings.filter(s => s.constraintInvalid).map(s => ({ id: s.id, reason: s.constraintInvalid }));
+}
 function rebuildStringGroups() {
-  redistributeFlatRacks();
+  revalidateStrings();
   for (const s of state.strings) {
     if (s.group) { disposeTree(s.group); houseGroup.remove(s.group); }
     s.group = makeStringMesh(s);
     if (s.group) houseGroup.add(s.group);
   }
+  _shadeCache.sig = "";
   updateSelectionVisual();
 }
 // Tự động căn chỉnh khoảng cách giữa các khung giàn trên mái bằng nếu đang bị quá gần nhau
 function redistributeFlatRacks() {
-  const slope = slopes.find(s => s.n && s.n.y > 0.9);
+  const slope = slopes.find(isFlatSlope);
   if (!slope || state.mount !== "khungsat") return;
   const flatStrings = state.strings.filter(s => s.slopeKey === slope.key);
   if (flatStrings.length < 2) return;
@@ -2417,7 +2580,7 @@ function redistributeFlatRacks() {
     const s1 = sorted[i], s2 = sorted[i + 1];
     const lay1 = layoutSlots(s1.count, s1.dir, slope);
     const lay2 = layoutSlots(s2.count, s2.dir, slope);
-    const e1 = rotExtents(lay1, s1.rot), e2 = rotExtents(lay2, s2.rot);
+    const e1 = layoutProjection(slope, lay1, s1.rot), e2 = layoutProjection(slope, lay2, s2.rot);
     const minCenterDist = e1.hu + e2.hu + sp;
     const actualCenterDist = s2.cx - s1.cx;
     if (Math.abs(s1.cy - s2.cy) < e1.hv + e2.hv && actualCenterDist < minCenterDist) {
@@ -2437,38 +2600,20 @@ function updateSelectionVisual() {
 // kẹp vị trí khối tấm vào trong mặt mái (dùng chung khi dựng, kéo-thả, đổi hướng)
 // rot ≠ 0: dùng khung bao xoay (mái coi như hình chữ nhật, insideRoof sẽ kiểm tra lại góc)
 function clampSpot(slope, lay, cx, cy, rot = 0) {
-  const margin = slopeMargin(slope);
-  if ((rot % 180) !== 0) {
-    const e = rotExtents(lay, rot);
-    const halfU = Math.max(0, slope.uLen / 2 - margin - e.hu);
-    const halfV = Math.max(0, slope.vLen / 2 - margin - e.hv);
-    return { cx: THREE.MathUtils.clamp(cx, -halfU, halfU), cy: THREE.MathUtils.clamp(cy, -halfV, halfV) };
-  }
-  const tapered = 2 * slope.uHalfAt(slope.vLen / 2) < slope.uLen - 0.01;
-  if (!tapered) {
-    const halfU = Math.max(0, slope.uLen / 2 - margin - lay.totalU / 2);
-    const halfV = Math.max(0, slope.vLen / 2 - margin - lay.totalV / 2);
-    return { cx: THREE.MathUtils.clamp(cx, -halfU, halfU), cy: THREE.MathUtils.clamp(cy, -halfV, halfV) };
-  }
-  // mái thu hẹp: mép từng tấm không được vượt bề rộng mái tại đúng hàng của nó
-  const slots = lay.slots;
-  const ys = slots.map(s => s.y);
-  const topY = Math.max(...ys), botY = Math.min(...ys);
-  const y = THREE.MathUtils.clamp(cy,
-    -slope.vLen / 2 + margin + slots[0].fV / 2 - botY,
-    slope.vLen / 2 - margin - slots[0].fV / 2 - topY);
-  let bound = Infinity;
-  for (const s of slots) {
-    // xét mép trên của tấm (hẹp nhất) thay vì tâm
-    bound = Math.min(bound, slope.uHalfAt(y + s.y + s.fV / 2) - margin - s.fU / 2 - Math.abs(s.x));
-  }
-  bound = Math.max(0, bound);
-  return { cx: THREE.MathUtils.clamp(cx, -bound, bound), cy: y };
+  if (!lay.slots.length) return { cx: 0, cy: 0 };
+  const margin = slopeMargin(slope), points = layoutProjection(slope, lay, rot).points;
+  const us = points.map(p => p.u), vs = points.map(p => p.v);
+  const loU = -slope.uLen / 2 + margin - Math.min(...us), hiU = slope.uLen / 2 - margin - Math.max(...us);
+  const loV = -slope.vLen / 2 + margin - Math.min(...vs), hiV = slope.vLen / 2 - margin - Math.max(...vs);
+  return {
+    cx: loU <= hiU ? THREE.MathUtils.clamp(cx, loU, hiU) : 0,
+    cy: loV <= hiV ? THREE.MathUtils.clamp(cy, loV, hiV) : 0
+  };
 }
 function clampString(str) {
   const slope = slopeByKey(str.slopeKey);
   if (!slope) return;
-  const lay = layoutSlots(str.count, str.dir, slope);
+  const lay = layoutSlots(str.count, str.dir, slope, str.rot);
   if (!lay.slots.length) return;
   const p = clampSpot(slope, lay, str.cx, str.cy, str.rot);
   str.cx = p.cx; str.cy = p.cy;
@@ -2560,7 +2705,7 @@ renderer.domElement.addEventListener("pointermove", (e) => {
   setPointer(e);
   raycaster.setFromCamera(pointer, camera);
   const panelMeshes = state.strings.flatMap(s => s.group ? s.group.children.filter(c => c.type === "Group") : [])
-    .flatMap(t => t.children.filter(c => c.isMesh));
+    .flatMap(t => t.children.filter(c => c.isMesh && Number.isInteger(c.userData.slotIndex)));
   const hits = raycaster.intersectObjects(panelMeshes, false);
   const id = hits.length ? hits[0].object.userData.stringId : null;
   hoverStringId = id;
@@ -2588,7 +2733,7 @@ renderer.domElement.addEventListener("pointerdown", (e) => {
   // ưu tiên kéo chuỗi pin trước — trên mái 2 dốc + bằng, thanh chỉnh dải bằng nằm
   // trùm cả dải mái bằng nên nếu xét trước sẽ che mất mọi cú kéo pin ở đó
   const panelMeshes = state.strings.flatMap(s => s.group ? s.group.children.filter(c => c.type === "Group") : [])
-    .flatMap(t => t.children.filter(c => c.isMesh));
+    .flatMap(t => t.children.filter(c => c.isMesh && Number.isInteger(c.userData.slotIndex)));
   const hits = raycaster.intersectObjects(panelMeshes, false);
   if (hits.length) {
     const hitObj = hits[0].object;
@@ -2596,7 +2741,9 @@ renderer.domElement.addEventListener("pointerdown", (e) => {
     const slotIdx = hitObj.userData.slotIndex;
     const str = state.strings.find(s => s.id === id);
     const slope = slopeByKey(str.slopeKey);
-    const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(slope.n, slope.origin);
+    houseGroup.updateMatrixWorld(true);
+    const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(
+      slope.n.clone().transformDirection(houseGroup.matrixWorld), houseGroup.localToWorld(slope.origin.clone()));
     dragging = { str, slope, plane };
     controls.enabled = false;
     clickedPanelInfo = { strId: id, slotIdx, wasSelected: state.selectedId === id };
@@ -2688,10 +2835,16 @@ renderer.domElement.addEventListener("pointermove", (e) => {
   if (raycaster.ray.intersectPlane(dragging.plane, p)) {
     houseGroup.worldToLocal(p);
     const rel = p.sub(dragging.slope.origin);
+    const prev = { cx: dragging.str.cx, cy: dragging.str.cy };
     dragging.str.cx = rel.dot(dragging.slope.u);
     dragging.str.cy = rel.dot(dragging.slope.v);
     clampString(dragging.str);
-    dragging.str.group.position.copy(stringOrigin(dragging.slope, dragging.str.cx, dragging.str.cy));
+    const lay = layoutSlots(dragging.str.count, dragging.str.dir, dragging.slope, dragging.str.rot);
+    if (!insideRoof(dragging.slope, dragging.str.cx, dragging.str.cy, lay, dragging.str.rot)
+      || collides(dragging.str.cx, dragging.str.cy, lay, otherFootprints(dragging.slope, dragging.str.id), dragging.str.rot, dragging.slope)) {
+      dragging.str.cx = prev.cx; dragging.str.cy = prev.cy;
+    }
+    dragging.str.group?.position.copy(stringOrigin(dragging.slope, dragging.str.cx, dragging.str.cy));
     renderSummary();
   }
 });
@@ -2735,11 +2888,12 @@ window.addEventListener("pointerup", (e) => {
     }
     // kéo-thả: nhắc nếu chuỗi bị đè lên chuỗi khác (không chặn — người dùng tự quyết vị trí)
     if (d.str && d.slope && pointerMoved) {
-      const lay = layoutSlots(d.str.count, d.str.dir, d.slope);
+      const lay = layoutSlots(d.str.count, d.str.dir, d.slope, d.str.rot);
       if (collides(d.str.cx, d.str.cy, lay, otherFootprints(d.slope, d.str.id), d.str.rot, d.slope)) {
         notify(`Chuỗi ${d.str.id} đang đè lên chuỗi khác trên ${d.slope.label} — kéo lệch ra hoặc xoá bớt.`, "warn");
       }
     }
+    if (d.str && pointerMoved) { rebuildStringGroups(); refreshAll(); }
     scheduleHistory();
   }
 });
@@ -2801,7 +2955,7 @@ function renderStringList() {
     if (dis > 0) txt += ` · (tắt ${dis} tấm)`;
     if (s.rot) txt += ` · xoay ${s.rot}°`;
     if (slope) {
-      const lay = layoutSlots(s.count, s.dir, slope);
+      const lay = layoutSlots(s.count, s.dir, slope, s.rot);
       if (!lay.fits) txt += ` · ⚠ đặt ${s.count}, vừa ${lay.capacity}`;
     }
     d.textContent = txt;
@@ -2827,104 +2981,35 @@ function renderSelField() {
 }
 // Bóc tách khối lượng vật tư sắt thép & phụ kiện khung giàn
 function calcRackBOM() {
-  const isKhung = state.mount === "khungsat";
-  let totalRail3x6 = 0;   // mét thép hộp 30x60 (rail đặt pin / xà gồ phụ)
-  let totalDam4x8 = 0;    // mét thép hộp 40x80 (dầm xà gồ chính)
-  let totalCotD = 0;      // mét cột trụ đứng thép tròn D76 (hoặc hộp 75)
-  let totalGiangCheo = 0; // mét giằng chéo chữ X thép hộp 25x50
-  let numFeet = 0;        // số chân đế móng bê tông / bản mã liên kết
-  let numColumns = 0;     // tổng số cột đứng
-  let numMidClamps = 0;   // kẹp giữa
-  let numEndClamps = 0;   // kẹp biên
-
+  const total = { rail3x6: 0, cotD: 0, dam4x8: 0, giangCheo: 0 };
+  let numFeet = 0, numColumns = 0, numMidClamps = 0, numEndClamps = 0, numLFeet = 0, numBaseFeet = 0;
   for (const str of state.strings) {
-    const slope = slopeByKey(str.slopeKey);
-    if (!slope) continue;
-    const isFlat = slope.n && slope.n.y > 0.9;
-    const { slots, totalU, totalV, cols, rows } = layoutSlots(str.count, str.dir, slope);
-    const activePanels = placedPanels(str);
-    if (activePanels <= 0) continue;
-
-    numEndClamps += rows * 4;
-    numMidClamps += Math.max(0, activePanels - rows) * 2;
-
-    if (!isKhung) {
-      // Áp mái thông thường: kẹp rail nhôm áp mái
-      const nRails = rows * 2;
-      totalRail3x6 += nRails * (totalU + 0.1);
-      numFeet += nRails * Math.max(2, Math.round(totalU / 1.5) + 1);
-      continue;
-    }
-
-    if (isFlat) {
-      // KHUNG GIÀN MÁI BẰNG (Kết cấu giàn sắt)
-      const th = THREE.MathUtils.degToRad(state.rackTilt ?? 15);
-      const sin = Math.sin(th), cos = Math.cos(th);
-      const halfZ = (totalV / 2) * cos;
-      const zRow = Math.max(0.4, halfZ - 0.25);
-      const rowZList = [-zRow, zRow];
-      if (halfZ > 3.4) rowZList.push(0);
-
-      const baseH = Math.max(0.2, state.rackH ?? 0.4);
-      const yu = baseH * cos + halfZ * sin;
-      const yAt = z => (yu - z * sin) / cos;
-
-      const nCol = totalU <= 3.5 ? 1 : Math.max(1, Math.round(totalU / 3.0));
-      const nColTotal = nCol + 1; // số cột trên mỗi hàng
-
-      // 1. Cột trụ đứng: D76
-      for (const r of rowZList) {
-        const hCol = Math.max(0.18, yAt(r) - 0.14);
-        totalCotD += hCol * nColTotal;
-        numColumns += nColTotal;
-        numFeet += nColTotal;
-      }
-
-      // 2. Dầm xà gồ chính: Hộp 40x80 (chạy ngang đỉnh cột ở mỗi hàng)
-      const edgeIndent = Math.min(0.25, totalU * 0.1);
-      const beamLen = totalU - 2 * edgeIndent;
-      totalDam4x8 += beamLen * rowZList.length;
-
-      // 4. Giằng chéo chữ X ở 2 đầu hồi: Hộp 25x50 (khi baseH >= 0.6)
-      if (baseH >= 0.6) {
-        const topHigh = yAt(-zRow) - 0.05;
-        const topLow = yAt(zRow) - 0.05;
-        const spanZ = 2 * zRow;
-        const diag1 = Math.hypot(spanZ, topHigh - 0.15);
-        const diag2 = Math.hypot(spanZ, topLow - 0.15);
-        totalGiangCheo += (diag1 + diag2) * 2;
-      }
-      if (baseH >= 1.6) {
-        totalGiangCheo += beamLen * rowZList.length + (2 * zRow) * 2;
-      }
-
-      // 3b. Rail chạy song song cạnh dài tấm (khớp hình học buildFlatRack):
-      // dọc → cols+1 rail dọc dài vừa hàng cột; ngang → rows+1 rail ngang dài hết bề rộng chuỗi
-      const portraitF = slots[0] && slots[0].fV >= slots[0].fU;
-      totalRail3x6 += portraitF
-        ? ((2 * zRow + 0.1) / cos) * (cols + 1)
-        : (totalU + 0.2) * (rows + 1);
-
+    const slope = slopeByKey(str.slopeKey), active = placedPanels(str);
+    if (!slope || active <= 0) continue;
+    if (state.mount === "khungsat") {
+      // Member tags are written at construction time: no second structural formula.
+      str.group?.traverse(o => {
+        const kind = o.userData.bomKind;
+        if (Object.hasOwn(total, kind)) total[kind] += o.userData.bomLength || 0;
+        if (kind === "cotD") numColumns++;
+        if (kind === "feet") { numFeet++; if (o.userData.bomFeetType === "lfeet") numLFeet++; else numBaseFeet++; }
+        if (kind === "clamp") { if (o.userData.bomClampType === "end") numEndClamps++; else numMidClamps++; }
+      });
     } else {
-      // Mái dốc "có khung sắt" = giàn ÁP MÁI sát mái: rail song song cạnh dài tấm qua L-feet ~12cm
-      // (KHÔNG có cột trụ D76 — fix khớp hình học + phản hồi thực tế)
-      const portraitS = slots[0] && slots[0].fV >= slots[0].fU;
-      const nRails = portraitS ? cols + 1 : rows + 1;
-      const railLenS = portraitS ? totalV + 0.1 : totalU + 0.1;
-      totalRail3x6 += nRails * railLenS;
-      const nFeetPerRail = Math.max(2, Math.round(railLenS / 1.4) + 1);
-      numFeet += nRails * nFeetPerRail; // L-feet: tấm đế + chân ngắn cố định 12cm
+      // Standard flush-mount accessories are an explicit estimate (not a rendered steel rack).
+      const lay = layoutSlots(str.count, str.dir, slope, str.rot);
+      const rails = lay.rows * 2;
+      total.rail3x6 += rails * (lay.totalU + 0.1);
+      numFeet += rails * Math.max(2, Math.round(lay.totalU / 1.5) + 1);
+      numEndClamps += lay.rows * 4;
+      numMidClamps += Math.max(0, active - lay.rows) * 2;
     }
   }
-
+  const member = kind => ({ len: +total[kind].toFixed(1), bars: Math.ceil(total[kind] / 6) });
   return {
-    rail3x6: { len: +totalRail3x6.toFixed(1), bars: Math.ceil(totalRail3x6 / 6) },
-    cotD: { len: +totalCotD.toFixed(1), bars: Math.ceil(totalCotD / 6), count: numColumns },
-    dam4x8: { len: +totalDam4x8.toFixed(1), bars: Math.ceil(totalDam4x8 / 6) },
-    giangCheo: { len: +totalGiangCheo.toFixed(1), bars: Math.ceil(totalGiangCheo / 6) },
-    numFeet,
-    numMidClamps,
-    numEndClamps,
+    rail3x6: member("rail3x6"), cotD: { ...member("cotD"), count: numColumns },
+    dam4x8: member("dam4x8"), giangCheo: member("giangCheo"),
+    numFeet, numMidClamps, numEndClamps, feetByType: { lfeet: numLFeet, baseplate: numBaseFeet }
   };
 }
 
@@ -3043,32 +3128,26 @@ function pvgisRatioPct(tilt, az) {
   return byTilt[i] * (1 - f) + byTilt[Math.min(i + 1, PVGIS_TILT.length - 1)] * f;
 }
 function calcSolarFactor() {
-  // Giàn nghiêng hướng Nam CHỈ tồn tại trên mái bằng; mái dốc "có khung sắt" là giàn
-  // ÁP MÁI sát mái — nghiêng/hướng theo chính mái, tính như áp mái (fix phản hồi thực tế).
-  if (state.mount === "khungsat" && state.roofType === "bang") {
-    const tilt = state.rackTilt ?? 15;
-    return THREE.MathUtils.clamp(pvgisRatioPct(tilt, 180) / 100 - 0.02, 0.60, 1.02); // az cố định Nam 180°
+  let weighted = 0, panels = 0;
+  for (const str of state.strings) {
+    const slope = slopeByKey(str.slopeKey), n = placedPanels(str);
+    if (!slope || n <= 0) continue;
+    const normal = slope.n.clone();
+    if (isFlatRack(slope)) normal.set(0, Math.cos(THREE.MathUtils.degToRad(state.rackTilt)), Math.sin(THREE.MathUtils.degToRad(state.rackTilt)))
+      .applyAxisAngle(new THREE.Vector3(0, 1, 0), flatRackYaw(str.rot));
+    normal.applyAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(state.houseAngle));
+    const tilt = THREE.MathUtils.radToDeg(Math.acos(THREE.MathUtils.clamp(normal.y, -1, 1)));
+    const azimuth = tilt < 1e-6 ? 180 : ((THREE.MathUtils.radToDeg(Math.atan2(normal.x, -normal.z)) % 360) + 360) % 360;
+    // The current calibration starts at 10deg: a horizontal array uses that fixed
+    // lower-bound approximation, never a house-azimuth-dependent value.
+    weighted += pvgisRatioPct(tilt < 1e-6 ? 10 : tilt, azimuth) * n;
+    panels += n;
   }
-  if (state.mount === "khungsat" && state.roofType === "hai_doc_bang") {
-    // Trộn theo từng tấm: dải bằng có khung nghiêng Nam, 2 dốc áp mái theo hướng nhà
-    const tiltFlat = state.rackTilt ?? 15;
-    const tiltRoof = state.roofAngle ?? 26;
-    const az = ((state.houseAngle % 360) + 360) % 360;
-    let num = 0, den = 0;
-    for (const s of state.strings) {
-      const slope = slopeByKey(s.slopeKey);
-      if (!slope) continue;
-      const n = placedPanels(s);
-      if (n <= 0) continue;
-      const r = slope.n.y > 0.9 ? pvgisRatioPct(tiltFlat, 180) : pvgisRatioPct(tiltRoof, az);
-      num += r * n; den += n;
-    }
-    const ratio = den > 0 ? num / den : pvgisRatioPct(tiltFlat, 180);
-    return THREE.MathUtils.clamp(ratio / 100 - 0.02, 0.60, 1.02);
-  }
-  const tilt = state.roofAngle ?? 26;
-  const az = ((state.houseAngle % 360) + 360) % 360;
-  return THREE.MathUtils.clamp(pvgisRatioPct(tilt, az) / 100 - 0.02, 0.60, 1.02);
+  const fallback = state.roofType === "bang" && state.mount === "khungsat" ? pvgisRatioPct(state.rackTilt ?? 15, 180) : pvgisRatioPct(10, 180);
+  return THREE.MathUtils.clamp((panels ? weighted / panels : fallback) / 100 - 0.02, 0.60, 1.02);
+}
+function estimatedMonthlyKwh(nPanels) {
+  return Math.round(kwOf(nPanels) * YIELD_KWH_PER_KWP_DAY * calcSolarFactor() * (1 + calcBifacialGainPct() / 100) * 30);
 }
 
 // K4-mini: kiểm tra điện chuỗi — Voc lạnh không vượt MPPT max, Vmp nóng không tụt dưới MPPT min
@@ -3120,7 +3199,7 @@ function calcBifacialGainPct() {
     const slope = slopeByKey(s.slopeKey);
     if (!slope) continue;
     all += n;
-    if (slope.n.y > 0.9) flat += n; // chỉ tấm trên dốc PHẲNG được lợi
+    if (isFlatSlope(slope)) flat += n; // chỉ tấm trên dốc PHẲNG được lợi
   }
   if (!all) return 0;
   return Math.round(curve * flat / all);
@@ -3132,9 +3211,11 @@ function renderSummary() {
   const totalKw = kwOf(nPanels);
   const solarFactor = calcSolarFactor();
   const bif = calcBifacialGainPct(); // #2: +X% sản lượng từ mặt lưng tấm 2 mặt kính (khung mái bằng)
-  const monthlyKwh = Math.round(totalKw * YIELD_KWH_PER_KWP_DAY * solarFactor * (1 + bif / 100) * 30);
+  const monthlyKwh = estimatedMonthlyKwh(nPanels);
   const elec = stringElectricalCheck(); // K4-mini: luôn chạy với dữ liệu mặc định datasheet — không phụ thuộc người dùng nhập
   let html = `Tổng: <b>${state.strings.length} chuỗi</b> · <b>${nPanels} tấm</b> · <span class="kw-value">≈ ${fmtKw(totalKw)} kWp</span>`;
+  const invalid = getLayoutWarnings();
+  if (invalid.length) html += `<div style="color:#b91c1c;margin-top:6px">⚠ Chuỗi ${invalid.map(s => s.id).join(", ")}: chưa có vị trí hợp lệ sau khi đổi mái/vật cản; chưa tính vào công suất/BOM. Đổi lại thông số hoặc xếp lại pin để khôi phục.</div>`;
   if (nPanels > 0) {
     html += ` · <span style="font-weight:700;color:#1b7a4b;background:#eafaf1;padding:1px 6px;border-radius:6px;border:1px solid #8fd9b0">≈ ${monthlyKwh.toLocaleString("vi-VN")} kWh/tháng</span>`;
     html += ` · <span style="font-size:11px;font-weight:600;color:#0369a1;background:#f0f9ff;padding:1px 6px;border-radius:6px;border:1px solid #bae6fd">Đón nắng: ${(solarFactor * 100).toFixed(0)}%</span>`;
@@ -3176,7 +3257,7 @@ function renderSummary() {
   for (const s of state.strings) {
     const slope = slopeByKey(s.slopeKey);
     if (!slope) continue;
-    const lay = layoutSlots(s.count, s.dir, slope);
+    const lay = layoutSlots(s.count, s.dir, slope, s.rot);
     if (!lay.fits) html += `<br>⚠ Chuỗi ${s.id}: ${slope.label} chỉ vừa <b>${lay.capacity}</b> tấm, đang đặt <b>${s.count}</b>`;
   }
 
@@ -3290,9 +3371,7 @@ function applyState(d) {
   state.mpptMin = clampNum(d.mpptMin, 0, 1500, 150);
   state.mpptMax = clampNum(d.mpptMax, 0, 1500, 850);
   // K6-P2: vùng mái đa giác (dữ liệu cũ thiếu trường → null = nguyên mái W×L)
-  state.roofPoly = (Array.isArray(d.roofPoly) && d.roofPoly.length >= 3
-    && d.roofPoly.every(p => p && Number.isFinite(+p.x) && Number.isFinite(+p.z) && Math.abs(+p.x) <= 30 && Math.abs(+p.z) <= 30))
-    ? d.roofPoly.map(p => ({ x: +p.x, z: +p.z })) : null;
+  state.roofPoly = normalizeRoofPoly(d.roofPoly);
   state.targetKwp = (d.targetKwp != null && Number.isFinite(Number(d.targetKwp)) && Number(d.targetKwp) > 0 && Number(d.targetKwp) <= 100)
     ? Number(d.targetKwp) : null;
   state.newCount = Math.round(clampNum(d.newCount, 1, 60, 9));
@@ -3302,11 +3381,11 @@ function applyState(d) {
     .filter(s => s && validKeys.has(s.slopeKey))
     .map((s, i) => ({
       id: i + 1, slopeKey: s.slopeKey,
-      count: Math.round(clampNum(s.count, 1, 60, 1)),
+      count: Math.round(clampNum(s.count, 1, 1000, 1)),
       dir: s.dir === "ngang" ? "ngang" : "doc",
       rot: Math.round(clampNum(s.rot, 0, 350, 0)) % 360,
       cx: clampNum(s.cx, -60, 60, 0), cy: clampNum(s.cy, -60, 60, 0), group: null,
-      disabled: Array.isArray(s.disabled) ? s.disabled.map(Number).filter(x => !isNaN(x)) : [],
+      disabled: [...new Set((Array.isArray(s.disabled) ? s.disabled : []).map(Number).filter(x => Number.isInteger(x) && x >= 0 && x < 1000))],
     }));
   state.nextId = state.strings.length + 1;
   state.selectedId = state.strings[0]?.id ?? null;
@@ -3392,6 +3471,7 @@ function recordHistory() {
 }
 function scheduleHistory() {
   if (applying) return;
+  dropStaleShareHash(); // F06: bỏ hash ngay khi state đổi, không chờ debounce 400ms
   clearTimeout(histTimer);
   histTimer = setTimeout(() => { recordHistory(); saveAuto(); }, 400);
 }
@@ -3418,6 +3498,8 @@ function updateIoButtons() {
 }
 // ---- lưu tự động + bản lưu có tên ----
 function saveAuto() {
+  // F06: mọi thay đổi đi qua đây (kéo slider, mở bản lưu, undo/redo) → bỏ hash snapshot lúc copy
+  dropStaleShareHash();
   try { localStorage.setItem(LS_AUTO, JSON.stringify(collectState())); } catch {}
 }
 function readDesigns() {
@@ -3465,6 +3547,7 @@ function loadDesign() {
   if (!d) { notify("Chưa chọn bản lưu nào.", "warn"); return; }
   applying = true;
   try { applyState(d.data); } finally { applying = false; }
+  state.customerInfo = null; // F12: bản lưu không chứa khách hàng — không giữ khách của phiên trước
   recordHistory();
   saveAuto();
   notify(`Đã mở "${d.name}".`, "ok");
@@ -3480,12 +3563,22 @@ function deleteDesign() {
   notify(`Đã xoá bản lưu "${name}".`, "info");
 }
 // ---- chia sẻ bằng link ----
+// F06: hash #d= do chính nút Chia sẻ ghi là snapshot CỐ ĐỊNH để gửi đi.
+// Khi người dùng sửa tiếp, bỏ hash khỏi thanh địa chỉ để reload lấy bản autosave mới
+// thay vì bị khóa vĩnh viễn vào snapshot lúc copy.
+let shareHashSnapshot = "";
+function dropStaleShareHash() {
+  if (!shareHashSnapshot || location.hash !== shareHashSnapshot) return;
+  shareHashSnapshot = "";
+  try { history.replaceState(null, "", location.pathname + location.search); } catch {}
+}
 function shareURL() {
   return location.origin + location.pathname + "#d=" + encodeURIComponent(JSON.stringify(collectState()));
 }
 async function copyShareLink() {
   const url = shareURL();
-  try { history.replaceState(null, "", "#d=" + encodeURIComponent(JSON.stringify(collectState()))); } catch {}
+  const hash = "#d=" + encodeURIComponent(JSON.stringify(collectState()));
+  try { history.replaceState(null, "", hash); shareHashSnapshot = hash; } catch {}
   try {
     await navigator.clipboard.writeText(url);
     notify("Đã copy link chia sẻ — dán vào Zalo/tin nhắn để gửi khách.", "ok");
@@ -3522,16 +3615,19 @@ function exportCSV() {
   push([]);
   push(["Tổng cộng", `${state.strings.length} chuỗi`, `${total} tấm`, `${fmtKw(kwOf(total))} kWp`]);
   const sf = calcSolarFactor();
-  const monthlyKwh = Math.round(kwOf(total) * YIELD_KWH_PER_KWP_DAY * sf * 30);
+  const monthlyKwh = estimatedMonthlyKwh(total);
   push(["Sản lượng dự kiến", `${monthlyKwh} kWh/tháng (Đón quang năng ${(sf * 100).toFixed(0)}%)`]);
   const shadePct = calcShadingLossPct();
   push(["Suy hao che bóng", shadePct > 0 ? `~${shadePct}% (quét quỹ đạo 6-18h ngày đông chí, trọng số năng lượng)` : "Không có vật cản"]);
   const bifCsv = calcBifacialGainPct();
   push(["Bifacial gain", bifCsv > 0 ? `+${bifCsv}% (khung mái bằng ${state.rackH ?? 0.4} m, albedo ~0.25)` : "Không áp dụng (áp mái / mặt lưng bị che)"]);
   const elec = stringElectricalCheck();
+  const elecWarn = [];
+  if (elec.overV.length) elecWarn.push(`⚠ Voc lạnh ~${Math.round(elec.worstV)}V vượt MPPT ${state.mpptMin ?? 150}-${state.mpptMax ?? 850}V (chuỗi ${elec.overV.map(o => o.id).join(", ")})`);
+  if (elec.underV.length) elecWarn.push(`⚠ Vmp nóng ~${Math.min(...elec.underV.map(o => o.v))}V dưới MPPT min ${state.mpptMin ?? 150}V (chuỗi ${elec.underV.map(o => o.id).join(", ")})`);
   push(["Kiểm tra điện chuỗi", total > 0
-    ? (elec.overV.length
-      ? `⚠ Voc lạnh ~${Math.round(elec.worstV)}V vượt MPPT ${state.mpptMin ?? 150}-${state.mpptMax ?? 850}V (chuỗi ${elec.overV.map(o => o.id).join(", ")})`
+    ? (elecWarn.length
+      ? elecWarn.join(" · ")
       : `Đạt — Voc lạnh tối đa ~${Math.round(elec.worstV)}V trong MPPT ${state.mpptMin ?? 150}-${state.mpptMax ?? 850}V`)
     : "—"]);
   if (state.mount === "khungsat") {
@@ -3804,8 +3900,7 @@ $("restorePanelsBtn").addEventListener("click", () => {
   const str = state.strings.find(s => s.id === state.selectedId);
   if (!str) return;
   str.disabled = [];
-  const g = makeStringMesh(str);
-  if (g) { disposeTree(str.group); houseGroup.remove(str.group); str.group = g; houseGroup.add(g); }
+  rebuildStringGroups();
   refreshAll();
   renderSelField();
   scheduleHistory();
@@ -3893,11 +3988,11 @@ document.querySelectorAll("#dirOptions .opt").forEach(o => {
     const prev = str.dir;
     // đổi hướng làm chuỗi rộng/dài hơn: kiểm tra còn vừa mái và không đè chuỗi khác
     str.dir = next;
-    const lay = layoutSlots(str.count, str.dir, slope);
-    const p = clampSpot(slope, lay, str.cx, str.cy);
+    const lay = layoutSlots(str.count, str.dir, slope, str.rot);
+    const p = clampSpot(slope, lay, str.cx, str.cy, str.rot);
     const bad = !lay.fits
-      || !insideRoof(slope, p.cx, p.cy, lay)
-      || collides(p.cx, p.cy, lay, otherFootprints(slope, str.id), 0, slope);
+      || !insideRoof(slope, p.cx, p.cy, lay, str.rot)
+      || collides(p.cx, p.cy, lay, otherFootprints(slope, str.id), str.rot, slope);
     if (bad) {
       str.dir = prev;
       renderSelField();
@@ -3905,6 +4000,7 @@ document.querySelectorAll("#dirOptions .opt").forEach(o => {
       return;
     }
     str.cx = p.cx; str.cy = p.cy;
+    str.constraintInvalid = null;
     const g = makeStringMesh(str);
     if (g) { disposeTree(str.group); houseGroup.remove(str.group); str.group = g; houseGroup.add(g); }
     refreshAll();
@@ -3943,10 +4039,13 @@ window.clearTargetKwp = function () {
   syncTargetKwpFromCount();
   renderSummary();
   scheduleHistory();
-  scheduleAutoSave();
+  // scheduleHistory debounces both history and autosave.
 };
 const LS_ONBOARD = "solar3d.onboard_dismissed";
-if (localStorage.getItem(LS_ONBOARD) === "1") {
+// F17: storage có thể ném SecurityError (chế độ chặn cookie) — không được làm chết boot
+let onboardDismissed = false;
+try { onboardDismissed = localStorage.getItem(LS_ONBOARD) === "1"; } catch {}
+if (onboardDismissed) {
   if ($("onboardingGuide")) $("onboardingGuide").style.display = "none";
 }
 if ($("closeOnboardingBtn")) {
@@ -4057,26 +4156,27 @@ $("rotRange").addEventListener("input", () => {
   const deg = parseInt($("rotRange").value, 10);
   const prev = str.rot;
   if (deg === prev) return;
-  const lay = layoutSlots(str.count, str.dir, slope);
+  const lay = layoutSlots(str.count, str.dir, slope, deg);
   // xoay làm khung bao nở ra: kiểm tra vừa mái + không đè chuỗi khác, không vừa thì giữ góc cũ
   str.rot = deg;
   const apply = () => {
     $("rotLabel").textContent = deg + "°";
+    str.constraintInvalid = null;
     const g = makeStringMesh(str);
     if (g) { disposeTree(str.group); houseGroup.remove(str.group); str.group = g; houseGroup.add(g); }
-    str.group.position.copy(stringOrigin(slope, str.cx, str.cy));
+    str.group?.position.copy(stringOrigin(slope, str.cx, str.cy));
     renderSummary();
     scheduleHistory();
   };
   const p = clampSpot(slope, lay, str.cx, str.cy, deg);
   const fps = otherFootprints(slope, str.id);
-  if (insideRoof(slope, p.cx, p.cy, lay, deg) && !collides(p.cx, p.cy, lay, fps, deg, slope)) {
+  if (lay.fits && insideRoof(slope, p.cx, p.cy, lay, deg) && !collides(p.cx, p.cy, lay, fps, deg, slope)) {
     str.cx = p.cx; str.cy = p.cy;
     apply();
     return;
   }
   // chỗ hiện tại không vừa → thử tìm chỗ khác cho đúng góc xoay này
-  const spot = findFreeSpot(slope, lay, deg);
+  const spot = lay.fits ? findFreeSpot(slope, lay, deg) : null;
   if (spot) {
     str.cx = spot.cx; str.cy = spot.cy;
     apply();
@@ -4095,10 +4195,11 @@ function setHouseAngle(angle) {
   $("angleRange").value = angle;
   $("angleVal").textContent = angle + "° · " + getDirLabel(angle);
   houseGroup.rotation.y = THREE.MathUtils.degToRad(angle);
+  if (state.mount === "khungsat" && slopes.some(isFlatSlope)) rebuildStringGroups();
   updateDirBtnActive();
   renderSummary(); // hệ số đón nắng PVGIS + kWh/tháng đổi theo hướng nhà — phải vẽ lại ngay (fix P1: trước đây kẹt giá trị cũ)
   scheduleHistory();
-  scheduleAutoSave();
+  // scheduleHistory debounces both history and autosave.
 }
 
 document.querySelectorAll("#dirPresetsRow .dir-btn").forEach(btn => {
@@ -4112,12 +4213,13 @@ $("angleRange").addEventListener("input", () => {
   state.houseAngle = parseInt($("angleRange").value, 10);
   $("angleVal").textContent = state.houseAngle + "° · " + getDirLabel(state.houseAngle);
   houseGroup.rotation.y = THREE.MathUtils.degToRad(state.houseAngle);
+  if (state.mount === "khungsat" && slopes.some(isFlatSlope)) rebuildStringGroups();
   updateDirBtnActive();
   renderSummary(); // như setHouseAngle — kéo slider hướng nhà cũng phải cập nhật đón nắng/kWh ngay
 });
 $("angleRange").addEventListener("change", () => {
   scheduleHistory();
-  scheduleAutoSave();
+  // scheduleHistory debounces both history and autosave.
 });
 
 // Toggle thu gọn / mở rộng overlay hướng nhà trên mobile
@@ -4141,51 +4243,39 @@ function sunDirAt(hour, winterSolstice) {
 // tum thang / bồn nước / tường bao che khuất, CÓ TRỌNG SỐ NĂNG LƯỢNG sin(độ cao) — bóng sáng
 // sớm/chiều (mặt trời thấp, ít điện) ít bị phạt hơn bóng trưa. Chạy on-demand + cache signature.
 let _shadeCache = { sig: "", val: 0 };
-function shadingSignature() {
-  const s = state.strings.map(st => `${st.slopeKey}:${st.cx.toFixed(2)},${st.cy.toFixed(2)},${st.rot},${placedPanels(st)}`).join("|");
-  return [state.roofType, state.mount, state.rackH, state.rackTilt, state.showTumThang, state.showBonNuoc,
-    state.bonNuocType, state.bonNuocX, state.bonNuocZ, state.showTuongBao, state.houseAngle, s].join(";");
+function shadingSignature() { return JSON.stringify(collectState());
 }
 function calcShadingLossPct() {
   const sig = shadingSignature();
   if (_shadeCache.sig === sig) return _shadeCache.val;
-  let val = 0;
   const obstacles = [];
   if (tumMeshGroup) obstacles.push(tumMeshGroup);
   if (bonNuocGroup) obstacles.push(bonNuocGroup);
-  houseGroup.traverse(o => { if (o.userData && o.userData.isTuongBao) obstacles.push(o); });
-  if (obstacles.length && state.strings.length) {
+  houseGroup.traverse(o => { if (o.userData?.isTuongBao) obstacles.push(o); });
+  let blocked = 0, total = 0;
+  houseGroup.updateMatrixWorld(true);
+  if (obstacles.length) {
     const ray = new THREE.Raycaster();
-    const UP = new THREE.Vector3(0, 1, 0);
-    const angleRad = THREE.MathUtils.degToRad(state.houseAngle);
-    const lift = (state.mount === "khungsat") ? 0.25 : 0.06; // cao độ mặt tấm trên mặt mái
-    let blockedW = 0, totalW = 0;
-    houseGroup.updateMatrixWorld(true);
-    const HOURS = [];
-    for (let h = 6; h <= 18; h += 1) HOURS.push(h); // quét quỹ đạo 6→18h (khớp cung nắng vẽ trên trời)
-    for (const s of state.strings) {
-      const slope = slopeByKey(s.slopeKey);
-      if (!slope) continue;
-      const lay = layoutSlots(placedPanels(s), s.dir, slope);
-      if (!lay.slots.length) continue;
-      const slots = lay.slots, n = slots.length;
-      const idxs = n <= 5 ? slots.map((_, i) => i) : [0, Math.floor(n * 0.25), Math.floor(n * 0.5), Math.floor(n * 0.75), n - 1];
-      for (const h of HOURS) {
-        const dW = sunDirAt(h, true); // hướng thế giới (houseGroup quay, mặt trời không quay)
-        const w = Math.max(0.05, dW.y); // trọng số năng lượng ~ sin(độ cao); kẹp floor để giờ mé không triệt tiêu hẳn
-        for (const i of idxs) {
-          const slot = slots[i];
-          const p = stringOrigin(slope, s.cx + slot.x, s.cy + slot.y); // toạ độ LOCAL houseGroup
-          p.addScaledVector(slope.n, lift - 0.02);
-          houseGroup.localToWorld(p); // chuyển sang THẾ GIỚI để raycast khớp hướng mặt trời
-          ray.set(p, dW);
-          totalW += w;
-          if (ray.intersectObjects(obstacles, true).length) blockedW += w;
+    for (const str of state.strings) {
+      const meshes = [];
+      str.group?.traverse(o => { if (o.isMesh && Number.isInteger(o.userData.slotIndex) && !o.userData.isDisabled) meshes.push(o); });
+      const count = meshes.length;
+      if (!count) continue;
+      const indices = count <= 5 ? meshes.map((_, i) => i) : [0, Math.floor(count * 0.25), Math.floor(count * 0.5), Math.floor(count * 0.75), count - 1];
+      const origins = indices.map(i => {
+        const o = meshes[i], p = new THREE.Vector3(0, 0, 0.03);
+        return o.localToWorld(p);
+      });
+      for (let hour = 6; hour <= 18; hour++) {
+        const direction = sunDirAt(hour, true), weight = Math.max(0.05, direction.y);
+        for (const p of origins) {
+          ray.set(p, direction); total += weight;
+          if (ray.intersectObjects(obstacles, true).length) blocked += weight;
         }
       }
     }
-    if (totalW > 0) val = Math.min(60, Math.round((blockedW / totalW) * 1000) / 10);
   }
+  const val = total ? Math.min(60, Math.round(blocked / total * 1000) / 10) : 0;
   _shadeCache = { sig, val };
   return val;
 }
@@ -4207,7 +4297,8 @@ function prepareBaoGiaPayload() {
     giangBars: bom.giangCheo.bars,
     feet: bom.numFeet,
     midClamps: bom.numMidClamps,
-    endClamps: bom.numEndClamps
+    endClamps: bom.numEndClamps,
+    feetByType: bom.feetByType
   };
 
   const snapshots = captureStandardSnapshots();
@@ -4215,6 +4306,8 @@ function prepareBaoGiaPayload() {
 
   return {
     type: "VCC_SOLAR_3D_DATA",
+    schemaVersion: 1,
+    geometryValid: getLayoutWarnings().length === 0,
     kwp: Number(kwp.toFixed(2)),
     panels: placed,
     roof: state.roofType,
@@ -4225,6 +4318,9 @@ function prepareBaoGiaPayload() {
     tilt: state.roofType === 'bang' ? state.rackTilt : state.roofAngle,
     w: state.houseW,
     l: state.houseL,
+    houseFootprintM2: +(state.houseW * state.houseL).toFixed(1),
+    roofPitchDeg: state.roofAngle,
+    rackTiltDeg: state.roofType === 'bang' && state.mount === 'khungsat' ? state.rackTilt : null,
     bom: bomSummary,
     solarFactorPct: Math.round(calcSolarFactor() * 100), // hệ số đón nắng theo hướng×nghiêng — VCC dùng đối chiếu (nguồn sự thật sản lượng là bảng 63 tỉnh bên VCC)
     bifacialGainPct: calcBifacialGainPct(), // #2: +% mặt lưng tấm 2 mặt kính (khung mái bằng) — VCC tự quyết định có nhân vào sản lượng hay không
@@ -4239,23 +4335,48 @@ function prepareBaoGiaPayload() {
   };
 }
 
+const VCC_PRODUCTION_ORIGIN = "https://baogiacvcc.onrender.com";
+function isLocalOrigin(origin) {
+  try {
+    const url = new URL(origin);
+    return url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  } catch { return false; }
+}
+function getVccPeerOrigin() {
+  const candidate = new URLSearchParams(window.location.search).get("vccOrigin");
+  if (candidate === VCC_PRODUCTION_ORIGIN) return VCC_PRODUCTION_ORIGIN;
+  // Local peers are accepted only when this provider itself is running locally.
+  if (["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname) && isLocalOrigin(candidate)) {
+    try { return new URL(candidate).origin; } catch { /* use production peer */ }
+  }
+  return VCC_PRODUCTION_ORIGIN;
+}
+function isTrustedVccMessage(event) {
+  const trustedSource = (window.parent !== window && event.source === window.parent)
+    || (!!window.opener && !window.opener.closed && event.source === window.opener);
+  return !!trustedSource && event.origin === getVccPeerOrigin()
+    && event.data?.type === "VCC_REQUEST_3D_DATA"
+    && (event.data.schemaVersion == null || Number(event.data.schemaVersion) === 1);
+}
+
 // Chuyển dữ liệu sang Báo Giá VCC (hỗ trợ cả iframe embedded, window.opener và mở tab mới)
 function handleTransferToBaoGia() {
   const payload = prepareBaoGiaPayload();
+  const targetOrigin = getVccPeerOrigin();
 
   // 1. Nếu đang nhúng trong iframe Studio
   if (window.parent && window.parent !== window) {
-    window.parent.postMessage(payload, "*");
-    notify("✓ Đã nạp trọn bộ 4 ảnh phối cảnh 3D & BOM sắt thép vào Báo Giá!", "ok");
+    window.parent.postMessage(payload, targetOrigin);
+    notify("✓ Đã gửi thiết kế 3D và BOM tới Báo Giá VCC.", "ok");
     return;
   }
 
   // 2. Nếu có tab opener (được mở từ Báo Giá)
   if (window.opener && !window.opener.closed) {
     try {
-      window.opener.postMessage(payload, "*");
+      window.opener.postMessage(payload, targetOrigin);
       window.opener.focus();
-      notify("✓ Đã đồng bộ bộ 4 ảnh phối cảnh 3D sang tab Báo Giá VCC!", "ok");
+      notify("✓ Đã gửi thiết kế 3D và BOM tới Báo Giá VCC.", "ok");
       return;
     } catch (e) {
       console.warn("Không gửi được qua opener:", e);
@@ -4268,10 +4389,10 @@ function handleTransferToBaoGia() {
 
 // Lắng nghe yêu cầu lấy dữ liệu từ Báo Giá VCC
 window.addEventListener("message", (e) => {
-  if (e.data && e.data.type === "VCC_REQUEST_3D_DATA") {
+  if (isTrustedVccMessage(e)) {
     const payload = prepareBaoGiaPayload();
     if (e.source) {
-      e.source.postMessage(payload, "*");
+      e.source.postMessage(payload, e.origin);
     }
   }
 });
@@ -4279,7 +4400,9 @@ window.addEventListener("message", (e) => {
 // Liên kết 2 chiều sang Báo Giá VCC (baogiacvcc.onrender.com)
 function getBaoGiaUrl() {
   const payload = prepareBaoGiaPayload();
-  const url = new URL("https://baogiacvcc.onrender.com/#/builder");
+  const url = new URL(getVccPeerOrigin() + "/#/builder");
+  url.searchParams.set("schemaVersion", payload.schemaVersion);
+  url.searchParams.set("geometryValid", String(payload.geometryValid));
   url.searchParams.set("kwp", payload.kwp.toFixed(2));
   url.searchParams.set("panels", payload.panels);
   url.searchParams.set("roof", payload.roof);
@@ -4289,15 +4412,29 @@ function getBaoGiaUrl() {
   url.searchParams.set("tilt", payload.tilt);
   url.searchParams.set("w", payload.w);
   url.searchParams.set("l", payload.l);
+  url.searchParams.set("houseFootprintM2", payload.houseFootprintM2);
+  url.searchParams.set("roofPitchDeg", payload.roofPitchDeg);
+  if (payload.rackTiltDeg != null) url.searchParams.set("rackTiltDeg", payload.rackTiltDeg);
   url.searchParams.set("bom", JSON.stringify(payload.bom));
+  url.searchParams.set("scene3d", payload.scene3d);
+  // Keep URL fallback below practical browser length limits; full snapshots use postMessage.
+  const snapshotsJson = JSON.stringify(payload.snapshots || []);
+  if (snapshotsJson.length <= 350000) url.searchParams.set("snapshots", snapshotsJson);
+  else if (payload.snapshot && payload.snapshot.length <= 350000) url.searchParams.set("snapshot", payload.snapshot);
+  if (state.customerInfo?.name) url.searchParams.set("c_name", state.customerInfo.name);
+  if (state.customerInfo?.address) url.searchParams.set("c_addr", state.customerInfo.address);
+  if (state.customerInfo?.lat != null) url.searchParams.set("lat", state.customerInfo.lat);
+  if (state.customerInfo?.lon != null) url.searchParams.set("lon", state.customerInfo.lon);
   if (payload.shadingLossPct > 0) {
     url.searchParams.set("shading", payload.shadingLossPct);
   }
   url.searchParams.set("solar", payload.solarFactorPct); // % đón nắng (đồng bộ số liệu ve3d ↔ VCC)
-  if (payload.stringVocMaxV) {
+  if (payload.stringVocMaxV != null) {
     url.searchParams.set("voc", payload.stringVocMaxV);
+    url.searchParams.set("mpptmin", payload.mpptMin);
     url.searchParams.set("mpptmax", payload.mpptMax);
   }
+  url.searchParams.set("bifacialGainPct", payload.bifacialGainPct);
   url.searchParams.set("from", "ve3d");
   return url.toString();
 }
@@ -4338,7 +4475,7 @@ function watermarkInfo() {
     ["Công suất", `≈ ${fmtKw(kw)} kWp`],
     ["Kích thước mái", `${state.houseW} × ${state.houseL} m (${roof ? roof.label : "—"})`],
     ["Loại lắp đặt", mountText],
-    ["Sản lượng dự kiến", `≈ ${Math.round(kw * YIELD_KWH_PER_KWP_DAY * calcSolarFactor() * 30).toLocaleString("vi-VN")} kWh/tháng (Đón nắng ${(calcSolarFactor() * 100).toFixed(0)}%)`],
+    ["Sản lượng dự kiến", `≈ ${estimatedMonthlyKwh(nPanels).toLocaleString("vi-VN")} kWh/tháng (Đón nắng ${(calcSolarFactor() * 100).toFixed(0)}%)`],
   ];
 }
 function roundRectPath(ctx, x, y, w, h, r) {
@@ -4904,12 +5041,15 @@ function exportPDF() {
   $("pTotalKw").textContent = `≈ ${fmtKw(totalKw)} kWp`;
   const sf = calcSolarFactor();
   const bifPdf = calcBifacialGainPct();
-  $("pMonthlyYield").textContent = `≈ ${Math.round(totalKw * YIELD_KWH_PER_KWP_DAY * sf * (1 + bifPdf / 100) * 30).toLocaleString("vi-VN")} kWh/tháng (Đón quang năng: ${(sf * 100).toFixed(0)}%${bifPdf > 0 ? ` · Bifacial +${bifPdf}%` : ""})`;
+  $("pMonthlyYield").textContent = `≈ ${estimatedMonthlyKwh(totalPanels).toLocaleString("vi-VN")} kWh/tháng (Đón quang năng: ${(sf * 100).toFixed(0)}%${bifPdf > 0 ? ` · Bifacial +${bifPdf}%` : ""})`;
   if ($("pBifacialRow")) $("pBifacialRow").style.display = bifPdf > 0 ? "" : "none";
   if ($("pBifacialNote")) $("pBifacialNote").textContent = bifPdf > 0 ? `+${bifPdf}% (albedo ~0.25, giàn ${state.rackH ?? 0.4} m)` : "—";
   const elec = stringElectricalCheck();
+  const underNote = elec.underV.length
+    ? ` · ⚠ Vmp nóng ~${Math.min(...elec.underV.map(o => o.v))} V DƯỚI MPPT min ${state.mpptMin ?? 150} V`
+    : "";
   $("pElecCheck").textContent = totalPanels > 0
-    ? `Voc lạnh tối đa ~${Math.round(elec.worstV)} V (MPPT ${state.mpptMin ?? 150}–${state.mpptMax ?? 850} V)${elec.overV.length ? " ⚠ VƯỢT" : " ✓"}`
+    ? `Voc lạnh tối đa ~${Math.round(elec.worstV)} V (MPPT ${state.mpptMin ?? 150}–${state.mpptMax ?? 850} V)${elec.overV.length ? " ⚠ VƯỢT" : (elec.underV.length ? "" : " ✓")}${underNote}`
     : "—";
   const shadePct = calcShadingLossPct();
   if ($("pShadingRow")) $("pShadingRow").style.display = shadePct > 0 ? "" : "none";
@@ -5062,8 +5202,30 @@ updateCustomFields();
   const hasKwp = params.has('kwp');
   const hasRoof = params.has('roof');
   const hasPanels = params.has('panels');
+  const sharedScene = location.hash.match(/^#d=(.+)$/);
 
-  if (fromVcc || hasKwp || hasRoof || hasPanels) {
+  // A VCC editor URL may include both coarse quote fields and an exact saved scene.
+  // Restore the scene first so polygon/layout/obstacles are not replaced by estimates.
+  if (sharedScene && (fromVcc || hasKwp || hasRoof || hasPanels)) {
+    try {
+      applying = true;
+      const data = JSON.parse(decodeURIComponent(sharedScene[1]));
+      if (applyState(data)) {
+        const target = Number(params.get('kwp'));
+        if (Number.isFinite(target) && target > 0 && target <= 100) state.targetKwp = target;
+        if (params.get('c_name') || params.get('c_addr')) {
+          state.customerInfo = { name: params.get('c_name') || '', address: params.get('c_addr') || '',
+            lat: params.get('lat') || null, lon: params.get('lon') || null };
+        }
+        renderSummary();
+        restored = true;
+        notify('Đã khôi phục thiết kế 3D từ Báo Giá VCC.', 'ok');
+      }
+    } catch (err) { console.warn('Link thiết kế 3D từ VCC không hợp lệ', err); }
+    finally { applying = false; }
+  }
+
+  if (!restored && (fromVcc || hasKwp || hasRoof || hasPanels)) {
     try {
       applying = true;
       // HỢP ĐỒNG KEY LOẠI MÁI 2 CHIỀU ve3d ↔ VCC (PA3, chốt 10-11-2026):
@@ -5213,7 +5375,6 @@ function hideLoadingVeil() {
   const veil = document.getElementById("loadingVeil");
   if (veil) { veil.classList.add("done"); setTimeout(() => veil.remove(), 600); }
 }
-let dimShown = true; // P3-3: trạng thái hiện/ẩn nét ghi trên mái (hysteresis chống nhấp nháy)
 renderer.setAnimationLoop(() => {
   if (camTween) {
     const k = Math.min(1, (performance.now() - camTween.start) / camTween.dur);
@@ -5246,8 +5407,11 @@ window.__solar = {
   layoutSlots, placedPanels, roofCapacity, roofUsed, planPlacement, repackSlope, addString, notify,
   collectState, applyState, undo, redo, exportCSV, exportPDF, setCameraView, cameraPoseFor, shareURL, getBaoGiaUrl,
   refreshAll, buildHouse, calcSolarFactor, calcBifacialGainPct, checkSetbackViolations, stringElectricalCheck, calcShadingLossPct, sunDirAt, getBonNuocPos, getTumPos, flatRoofY, renderPlanCanvas, captureStandardSnapshots,
+  calcRackBOM, getLayoutWarnings, layoutProjection, insideRoof, collides, isFlatSlope,
   polyAreaM2, pointInPoly, polySlotOK, applyRoofPoly, rebuildPolyOutline, roofPlanAreaM2, getHoverStringId: () => hoverStringId, hoverBoxVisible: () => hoverBox.visible, sunPathGroup: () => sunPathGroup,
   getHistory: () => ({ hist, histIdx }),
+  dimShown: () => dimShown,
+  roofDimGroups: () => roofDimGroups,
   prepareBaoGiaPayload, captureSnapshotForView,
   textures: () => renderer.info.memory,
 };

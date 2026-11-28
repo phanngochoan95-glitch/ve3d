@@ -2,68 +2,14 @@
 //  (1) Che bóng quét quỹ đạo 6→18h đông chí trọng số năng lượng (thay 3 mốc 9/12/15h)
 //  (3) Cảnh báo shortfall kWp mục tiêu + chip đạt + Bỏ mục tiêu
 //  (4) Poly editor hiện diện tích + sức chứa ước tính (cả chế độ ▭ Nguyên mái)
-// Chạy: node tools/test-quote-v2.mjs  (tự chứa: http server 8134 + Chrome headless CDP, profile mới)
-import http from 'node:http';
-import { spawn } from 'node:child_process';
-import fs from 'node:fs';
-import { makeStaticHandler } from './serve-static.mjs';
+// Chạy: node tools/test-quote-v2.mjs  (dynamic ports + isolated Chrome profile + TEMP output; --root=... --output=...)
+import { createHarness } from './cdp-test-harness.mjs';
+import { validShadingFixture } from './geometry-test-probe.mjs';
 
-const ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1');
-
-function findChrome() {
-  const cands = [
-    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-    'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
-    process.env.LOCALAPPDATA + '\\Google\\Chrome\\Application\\chrome.exe',
-  ];
-  return cands.find(p => fs.existsSync(p));
-}
-
-const server = http.createServer(makeStaticHandler(ROOT));
-
-server.listen(8134, '127.0.0.1', async () => {
-  let chromeProc = null; let failed = false;
-  try {
-    chromeProc = spawn(findChrome(), [
-      '--headless=new', '--remote-debugging-port=9461',
-      '--user-data-dir=' + process.env.TEMP + '\\solar3d_quote2_profile_' + Date.now(), '--window-size=1360,920',
-      '--disable-gpu', '--no-first-run', 'http://127.0.0.1:8134/',
-    ], { stdio: ['ignore', 'ignore', 'pipe'] });
-    chromeProc.stderr.on('data', () => {});
-    await new Promise(r => setTimeout(r, 3000));
-    let data = null;
-    for (let i = 0; i < 20; i++) {
-      try { data = await (await fetch('http://127.0.0.1:9461/json/list')).json(); if (Array.isArray(data)) break; } catch {}
-      await new Promise(r => setTimeout(r, 1000));
-    }
-    if (!data) throw new Error('CDP không phản hồi sau 20s');
-    const target = data.find(t => t.type === 'page' && t.url.includes('8134'));
-    if (!target) throw new Error('page not found');
-    const ws = new WebSocket(target.webSocketDebuggerUrl);
-    let id = 1; const pending = new Map();
-    ws.onmessage = (msg) => { const res = JSON.parse(msg.data); if (res.id && pending.has(res.id)) { pending.get(res.id)(res); pending.delete(res.id); } };
-    await new Promise(r => ws.onopen = r);
-    const send = (method, params = {}) => new Promise(resolve => { const curId = id++; pending.set(curId, resolve); ws.send(JSON.stringify({ id: curId, method, params })); });
-    await send('Page.enable'); await send('Runtime.enable');
-    const evalJs = async (expr) => {
-      const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true });
-      if (r.exceptionDetails) throw new Error('eval exception: ' + ((r.exceptionDetails.exception && r.exceptionDetails.exception.description) || r.exceptionDetails.text));
-      return r.result.result.value;
-    };
-    const evalJson = async (expr) => {
-      const v = await evalJs(expr);
-      if (typeof v !== 'string') throw new Error('eval không trả JSON: ' + typeof v + ' — expr: ' + expr.slice(0, 160));
-      return JSON.parse(v);
-    };
-    const waitSolar = async () => {
-      for (let i = 0; i < 30; i++) {
-        if (await evalJs('typeof window.__solar !== "undefined" && !!window.__solar.state') === true) return true;
-        await new Promise(r => setTimeout(r, 500));
-      }
-      return false;
-    };
-    if (!await waitSolar()) throw new Error('app chưa sẵn sàng');
-
+let harness, failed = false;
+try {
+    harness = await createHarness();
+    const { evalJs, evalJson } = harness;
     let pass = 0; const results = [];
     const check = (name, ok, detail = '') => { results.push((ok ? 'PASS' : 'FAIL') + ' ' + name + (detail ? ' — ' + detail : '')); if (ok) pass++; };
 
@@ -106,21 +52,9 @@ server.listen(8134, '127.0.0.1', async () => {
     check('T1d mục tiêu khi mái trống → dòng dẫn bấm Xếp tự động', t1d.guide);
 
     // ===== (1) Che bóng quét quỹ đạo =====
-    // T2a: có tum thang + chuỗi đặt ĐÈ gần tum → giá trị > 0 có trọng số
-    const t2a = await evalJson(`(function(){
-      const S = window.__solar;
-      const tum = S.getTumPos(S.state.houseW, S.state.houseL, S.state.tumW, S.state.tumL);
-      S.applyState({
-        ...S.collectState(), roofType: 'bang', mount: 'apmai', showTumThang: true, showBonNuoc: false, showTuongBao: false,
-        strings: [{ slopeKey: 'bang', count: 6, dir: 'doc', rot: 0, cx: +(tum.x || 0).toFixed(2), cy: +(tum.z || 0).toFixed(2), disabled: [] }]
-      });
-      S.buildHouse(); S.refreshAll();
-      const nStr = S.state.strings.length;
-      const v1 = S.calcShadingLossPct();
-      const v2 = S.calcShadingLossPct(); // cache phải trả đúng giá trị cũ
-      return JSON.stringify({ nStr, v1, cached: v1 === v2 });
-    })()`);
-    check('T2a che bóng quỹ đạo: chuỗi đè tum → ~% > 0 + cache khớp', t2a.nStr >= 1 && t2a.v1 > 0 && t2a.v1 <= 60 && t2a.cached, JSON.stringify(t2a));
+    // T2a: valid panel north of tum; shading is measured without obstacle collision.
+    const t2a = await evalJs(validShadingFixture);
+    check('T2a valid panel north of tum: active=1, shade>0, no collision, stable cache', t2a.active === 1 && t2a.warnings.length === 0 && t2a.v1 > 0 && t2a.v1 <= 60 && t2a.cached, JSON.stringify(t2a));
     // T2b: không vật cản nào → 0
     const t2b = await evalJson(`(function(){
       const S = window.__solar;
@@ -176,12 +110,12 @@ server.listen(8134, '127.0.0.1', async () => {
     console.log('=== KẾT QUẢ test-quote-v2: ' + pass + '/' + results.length + ' PASS ===');
     for (const r of results) console.log(r);
     if (pass !== results.length) failed = true;
-  } catch (err) {
+    await harness.artifact('quote-v2-results.json',JSON.stringify({pass,total:results.length,results,runtimeErrors:harness.runtimeErrors},null,2));
+    if (harness.runtimeErrors.length) { failed = true; console.error('Uncaught browser errors:',harness.runtimeErrors); }
+} catch (err) {
     failed = true;
-    console.error('LỖI: ' + (err && err.message || err));
-  } finally {
-    try { if (chromeProc) chromeProc.kill(); } catch {}
-    server.close();
-    process.exit(failed ? 1 : 0);
-  }
-});
+    console.error('TEST ERROR:',err.stack || err);
+} finally {
+    await harness?.cleanup();
+    if (failed) process.exitCode = 1;
+}

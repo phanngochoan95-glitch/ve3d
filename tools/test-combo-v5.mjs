@@ -130,6 +130,7 @@ server.listen(8135, '127.0.0.1', async () => {
     const voc18 = await evalJson(`(function(){
       const S = window.__solar;
       S.applyState({ ...S.collectState(), roofType: 'bang', mount: 'apmai', targetKwp: null, roofPoly: null,
+        showTumThang: false, showBonNuoc: false, showTuongBao: false, showSetback: false,
         strings: [{ slopeKey: 'bang', count: 18, dir: 'doc', rot: 0, cx: 0, cy: 0, disabled: [] }] });
       S.buildHouse(); S.refreshAll();
       const e = S.stringElectricalCheck();

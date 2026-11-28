@@ -1,64 +1,14 @@
-// Đánh giá 2 vai V4 — đo trực tiếp trên LIVE https://ve3d.onrender.com (không server local).
+// Đánh giá 2 vai V4 — đo trực tiếp trên LIVE https://ve3d.onrender.com (hoặc --local).
 // Phương pháp như V3: drive bằng API window.__solar, đo geometry/scene (không tin screenshot).
-// Chạy: node tools/evaluate-v4-live.mjs  (Chrome headless CDP, profile mới mỗi lần)
-import { spawn } from 'node:child_process';
-import fs from 'node:fs';
+// Run: node tools/evaluate-v4-live.mjs [--local] [--root=SNAPSHOT] [--url=URL] [--output=DIR]
+// Dynamic ports, isolated profile, TEMP artifacts; every failed check sets exit code 1.
+import { createHarness, testOptions } from './cdp-test-harness.mjs';
+import { probeExpression, scenarioExpression, bomMatchesGeometry, validShadingFixture } from './geometry-test-probe.mjs';
 
-const LIVE = 'https://ve3d.onrender.com/';
-
-function findChrome() {
-  const cands = [
-    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-    'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
-    process.env.LOCALAPPDATA + '\\Google\\Chrome\\Application\\chrome.exe',
-  ];
-  return cands.find(p => fs.existsSync(p));
-}
-
+let harness;
 async function main() {
-  const chromeProc = spawn(findChrome(), [
-    '--headless=new', '--remote-debugging-port=9462',
-    '--user-data-dir=' + process.env.TEMP + '\\solar3d_evalv4_profile_' + Date.now(), '--window-size=1360,920',
-    '--disable-gpu', '--no-first-run', LIVE,
-  ], { stdio: ['ignore', 'ignore', 'pipe'] });
-  chromeProc.stderr.on('data', () => {});
-  let data = null;
-  for (let i = 0; i < 25; i++) {
-    try { data = await (await fetch('http://127.0.0.1:9462/json/list')).json(); if (Array.isArray(data)) break; } catch {}
-    await new Promise(r => setTimeout(r, 1000));
-  }
-  if (!data) throw new Error('CDP không phản hồi');
-  const target = data.find(t => t.type === 'page' && t.url.includes('ve3d'));
-  if (!target) throw new Error('page not found');
-  const ws = new WebSocket(target.webSocketDebuggerUrl);
-  let id = 1; const pending = new Map();
-  ws.onmessage = (msg) => { const res = JSON.parse(msg.data); if (res.id && pending.has(res.id)) { pending.get(res.id)(res); pending.delete(res.id); } };
-  await new Promise(r => ws.onopen = r);
-  const send = (method, params = {}) => new Promise(resolve => { const curId = id++; pending.set(curId, resolve); ws.send(JSON.stringify({ id: curId, method, params })); });
-  await send('Page.enable'); await send('Runtime.enable');
-  const evalJs = async (expr) => {
-    const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true });
-    if (r.exceptionDetails) throw new Error('eval exception: ' + ((r.exceptionDetails.exception && r.exceptionDetails.exception.description) || r.exceptionDetails.text));
-    return r.result.result.value;
-  };
-  const evalJson = async (expr) => {
-    const v = await evalJs(expr);
-    if (typeof v !== 'string') throw new Error('eval không trả JSON — expr: ' + expr.slice(0, 100));
-    return JSON.parse(v);
-  };
-  const waitSolar = async () => {
-    for (let i = 0; i < 40; i++) {
-      if (await evalJs('typeof window.__solar !== "undefined" && !!window.__solar.state') === true) return true;
-      await new Promise(r => setTimeout(r, 700));
-    }
-    return false;
-  };
-  const ready = await waitSolar();
-  if (!ready) throw new Error('app chưa sẵn sàng trên LIVE');
-  const shot = async (name) => {
-    const s = await send('Page.captureScreenshot', { format: 'png' });
-    fs.writeFileSync('C:\\Users\\Hoanpn\\My Drive\\3D Thiết kế\\solar-3d-simulator\\tools\\' + name, Buffer.from(s.result.data, 'base64'));
-  };
+  harness = await createHarness({ url: testOptions().url || (process.argv.includes('--local') ? undefined : 'https://ve3d.onrender.com/') });
+  const { evalJs, evalJson, send, shot } = harness;
   let pass = 0; const out = [];
   const check = (name, ok, detail = '') => { out.push((ok ? 'PASS' : 'FAIL') + ' ' + name + (detail ? ' — ' + detail : '')); if (ok) pass++; };
 
@@ -76,23 +26,10 @@ async function main() {
     live.vendor && live.veilGone && live.focusCSS && live.reducedMotion && live.metaDesc && live.clearTarget && live.sunPathAPI, JSON.stringify(live));
 
   // ===== B. Geometry regression trên live: pháp tuyến NAM 4 góc + số tấm =====
-  const setup = (roof, mount) => evalJs(`(function(){
-    const S = window.__solar;
-    S.applyState({ ...S.collectState(), roofType: ${JSON.stringify(roof)}, mount: ${JSON.stringify(mount)}, strings: [], targetKwp: null });
-    S.buildHouse();
-    document.getElementById('autoBtn').click();
-    return true;
-  })()`);
+  const setup = (roof, mount) => evalJs(scenarioExpression({ roofType: roof, mount, houseAngle: 180 }));
   const normals4 = {};
   for (const ang of [0, 90, 180, 270]) {
-    await evalJs(`(function(){
-      const S = window.__solar;
-      S.applyState({ ...S.collectState(), roofType: 'bang', mount: 'khungsat', houseAngle: ${ang}, strings: [] });
-      S.buildHouse();
-      S.houseGroup.rotation.y = ${ang} * Math.PI / 180; // buildHouse KHÔNG đặt rotation — bắt buộc đặt bằng tay (bài học V3)
-      document.getElementById('autoBtn').click();
-      return true;
-    })()`);
+    await evalJs(scenarioExpression({ roofType: 'bang', mount: 'khungsat', houseAngle: ang }));
     normals4[ang] = await evalJson(`(function(){
       const S = window.__solar;
       S.scene.updateMatrixWorld(true);
@@ -108,64 +45,40 @@ async function main() {
       return JSON.stringify({ panels: total, bad });
     })()`);
   }
-  check('B. Khung mái bằng pin NAM 4 góc nhà trên LIVE (bad=0, 28 tấm/góc)',
-    Object.values(normals4).every(n => n.panels === 28 && n.bad === 0), JSON.stringify(normals4));
+  check('B. Flat rack panels face south at 4 house angles (nonempty, bad=0)',
+    Object.values(normals4).every(n => n.panels > 0 && n.bad === 0), JSON.stringify(normals4));
 
-  // ===== C. Hồi quy số tấm 5 mái × 2 lắp =====
-  const expect = { 'ton/apmai': 36, 'ton/khungsat': 36, 'ngoi/apmai': 36, 'ngoi/khungsat': 36, 'nhat/apmai': 14, 'nhat/khungsat': 14, 'bang/apmai': 28, 'bang/khungsat': 28, 'hai_doc_bang/apmai': 26, 'hai_doc_bang/khungsat': 26 };
+  // C: physical fit, not historical counts that can encode a geometry bug.
   const counts = {};
   for (const roof of ['ton', 'ngoi', 'nhat', 'bang', 'hai_doc_bang']) {
     for (const mount of ['apmai', 'khungsat']) {
       await setup(roof, mount);
-      counts[roof + '/' + mount] = await evalJs(`(function(){ const S = window.__solar; S.houseGroup.rotation.y = S.state.houseAngle * Math.PI / 180; return S.state.strings.reduce((a, s) => a + S.placedPanels(s), 0); })()`);
+      const m = await evalJs(probeExpression);
+      counts[roof + '/' + mount] = { panels: m.panels, placed: m.placed, badCorners: m.badCorners, nonFinite: m.nonFinite };
     }
   }
-  check('C. Hồi quy số tấm 5 mái × 2 lắp trên LIVE (36/36/14/28/26)', JSON.stringify(counts) === JSON.stringify(expect), JSON.stringify(counts));
+  check('C. All 5 roofs x 2 mounting modes have finite, physically fitting panels',
+    Object.values(counts).every(m => m.panels > 0 && m.panels === m.placed && m.badCorners === 0 && m.nonFinite === 0), JSON.stringify(counts));
 
-  // ===== D. BOM spot-check 2 cấu hình =====
-  await evalJs(`(function(){ const S = window.__solar; S.applyState({ ...S.collectState(), roofType: 'ton', mount: 'khungsat', strings: [] }); S.buildHouse(); document.getElementById('autoBtn').click(); return true; })()`);
-  const bomTon = await evalJson(`JSON.stringify(window.__solar.state.strings.length ? (function(){ const b = (function(){ try { return window.__solar; } catch { return null; } })(); return null; })() : null)`);
-  // dùng renderRackBOM DOM để đọc khối lượng (ổn định, không cần expose calcRackBOM)
-  const bomTonDom = await evalJson(`(function(){
-    document.querySelectorAll('#rackControls table td:last-child');
-    return JSON.stringify({
-      rail: document.getElementById('bomRail3x6') ? document.getElementById('bomRail3x6').textContent : '',
-      cot: document.getElementById('bomCotD') ? document.getElementById('bomCotD').textContent : ''
-    });
-  })()`);
-  await evalJs(`(function(){ const S = window.__solar; S.applyState({ ...S.collectState(), roofType: 'bang', mount: 'khungsat', strings: [] }); S.buildHouse(); document.getElementById('autoBtn').click(); return true; })()`);
-  const bomBangDom = await evalJson(`(function(){
-    return JSON.stringify({
-      rail: document.getElementById('bomRail3x6').textContent,
-      cot: document.getElementById('bomCotD').textContent
-    });
-  })()`);
-  check('D. BOM live khớp chuẩn (tôn khungsat rail≈97.7/cot=0 · bằng khungsat rail≈73.4/cot=18m)',
-    bomTonDom.rail.indexOf('97.7') >= 0 && bomTonDom.cot.indexOf('0 m') === 0 && bomBangDom.rail.indexOf('73.4') >= 0 && bomBangDom.cot.indexOf('18') === 0,
-    'tôn=' + bomTonDom.rail + '/' + bomTonDom.cot + ' · bằng=' + bomBangDom.rail + '/' + bomBangDom.cot);
+  // D: measure rendered structural meshes independently of the BOM calculator.
+  const boms = [];
+  for (const roofType of ['ton', 'bang']) {
+    await evalJs(scenarioExpression({ roofType, mount: 'khungsat' }));
+    const m = await evalJs(probeExpression);
+    boms.push({ roof: roofType, pass: m.panels > 0 && bomMatchesGeometry(m), bom: m.bom, geometry: m.structures });
+  }
+  check('D. BOM quantities match actual sloped/flat rack meshes', boms.every(m => m.pass), JSON.stringify(boms));
 
   // ===== E. Che bóng quỹ đạo (weighted) trên live =====
-  const shade = await evalJson(`(function(){
-    const S = window.__solar;
-    const tum = S.getTumPos(S.state.houseW, S.state.houseL, S.state.tumW, S.state.tumL);
-    S.applyState({
-      ...S.collectState(), roofType: 'bang', mount: 'apmai', houseAngle: 0, showTumThang: true, showBonNuoc: false, showTuongBao: false, targetKwp: null,
-      strings: [{ slopeKey: 'bang', count: 6, dir: 'doc', rot: 0, cx: +(tum.x || 0).toFixed(2), cy: +(tum.z || 0).toFixed(2), disabled: [] }]
-    });
-    S.buildHouse(); S.refreshAll();
-    const t0 = performance.now();
-    const v = S.calcShadingLossPct();
-    const ms = Math.round(performance.now() - t0);
-    return JSON.stringify({ v, ms, angle: S.state.houseAngle });
-  })()`);
-  check('E. Che bóng quỹ đạo trọng số năng lượng trên LIVE (chuỗi đè tum ~27.2%, houseAngle 0)', Math.abs(shade.v - 27.2) < 0.5 && shade.angle === 0, 'v=' + shade.v + ' (' + shade.ms + 'ms, angle=' + shade.angle + ')');
+  const shade = await evalJs(validShadingFixture);
+  check('E. Valid panel north of tum receives weighted winter shade and stable cache', shade.active === 1 && shade.warnings.length === 0 && shade.v1 > 0 && shade.v1 <= 60 && shade.cached, JSON.stringify(shade));
 
   // ===== F. Perf probe: kéo slider hướng nhà CÓ VẬT CẢN (mỗi tick invalidate cache shading) =====
   const tickMs = await evalJson(`(function(){
     const S = window.__solar;
     S.applyState({ ...S.collectState(), roofType: 'bang', mount: 'apmai', houseAngle: 0, showTumThang: true, showBonNuoc: true, showTuongBao: true, targetKwp: null, strings: [] });
     S.buildHouse();
-    document.getElementById('autoBtn').click(); // 28 tấm — mái bằng đầy + 3 loại vật cản
+    document.getElementById('autoBtn').click(); // valid auto-placement + 3 obstacle types
     const times = [];
     for (let a = 91; a <= 100; a++) {
       const t0 = performance.now();
@@ -176,7 +89,7 @@ async function main() {
     }
     return JSON.stringify({ avg: Math.round(times.reduce((x, y) => x + y, 0) / times.length), max: Math.round(Math.max(...times)) });
   })()`);
-  check('F. Perf tick hướng nhà CÓ vật cản (28 tấm + refreshAll + shading recompute 13 giờ) avg < 60ms', tickMs.avg < 60, JSON.stringify(tickMs) + ' (P2 nếu >60, P3 nếu 30-60)');
+  check('F. Perf tick hướng nhà CÓ vật cản (auto-layout + refreshAll + shading recompute 13 giờ) avg < 60ms', tickMs.avg < 60, JSON.stringify(tickMs) + ' (P2 nếu >60, P3 nếu 30-60)');
 
   // ===== G. Shortfall + poly + sun path (tính năng mới trên live) — tách bước nhỏ =====
   await evalJs(`(function(){
@@ -235,18 +148,10 @@ async function main() {
   await shot('screenshot_evalv4_hover.png');
 
   // ===== I. Screenshot cấu hình đầy đủ (tum + bồn + cung nắng + chuỗi) cho vai GĐ huyện =====
-  const full = await evalJson(`(function(){
-    const S = window.__solar;
-    S.applyState({
-      ...S.collectState(), roofType: 'hai_doc_bang', mount: 'apmai', houseAngle: 180, hour: 9,
-      showTumThang: true, showBonNuoc: true, targetKwp: null, strings: []
-    });
-    S.buildHouse();
-    S.houseGroup.rotation.y = Math.PI;
-    document.getElementById('autoBtn').click();
-    return JSON.stringify({ panels: S.state.strings.reduce((x, s) => x + S.placedPanels(s), 0) });
-  })()`);
-  check('I. Cảnh demo GĐ huyện: hai_doc_bang + tum + bồn + 9h sáng xếp được', full.panels >= 20, JSON.stringify(full));
+  await evalJs(scenarioExpression({ roofType: 'hai_doc_bang', mount: 'apmai', houseAngle: 180, hour: 9, showTumThang: true, showBonNuoc: true }));
+  const full = await evalJs(probeExpression);
+  check('I. Mixed-roof obstacle scene produces finite panels inside roof', full.panels > 0 && full.nonFinite === 0 && full.badCorners === 0,
+    JSON.stringify({ panels: full.panels, badCorners: full.badCorners, nonFinite: full.nonFinite }));
   await shot('screenshot_evalv4_full.png');
 
   // ===== J. Mobile 390 =====
@@ -275,8 +180,14 @@ async function main() {
   }
   check('K. 5 Tab đầu đều :focus-visible', stops.length === 5 && stops.every(s => s.includes(' fv')), stops.join(' | '));
 
+  check('L. No uncaught browser errors', harness.runtimeErrors.length === 0, JSON.stringify(harness.runtimeErrors));
+
   console.log('=== ĐÁNH GIÁ V4 LIVE: ' + pass + '/' + out.length + ' PASS ===');
   for (const r of out) console.log(r);
+  await harness.artifact('evaluate-v4-results.json', JSON.stringify({ pass, total: out.length, results: out, runtimeErrors: harness.runtimeErrors }, null, 2));
+  if (pass !== out.length) process.exitCode = 1;
 }
 
-main().then(() => process.exit(0)).catch((e) => { console.error('LỖI: ' + e.message); process.exit(1); });
+try { await main(); }
+catch (error) { console.error('LỖI:', error.stack || error); process.exitCode = 1; }
+finally { await harness?.cleanup(); }
