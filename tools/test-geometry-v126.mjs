@@ -45,6 +45,18 @@ try {
       { before: before.flat[0], after: m.flat[0], badCorners: m.badCorners });
   });
 
+  await run('G12 rotate flat 4x30 keeps 36 panels', async () => {
+    await evalJs(scenarioExpression({ roofType: 'bang', mount: 'khungsat', houseW: 4, houseL: 30, houseAngle: 0 }));
+    const before = await probe();
+    await evalJs(`(function(){const el=document.getElementById('angleRange');el.value='90';el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`);
+    await evalJs('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');
+    m = await probe();
+    const flipped = await evalJs(`(()=>{const S=window.__solar;return {dir:S.state.strings[0]?.dir,dirChoice:S.state.dirChoice,count:S.state.strings[0]?.count};})()`);
+    const south = n => Math.abs(n.x) < 0.01 && n.y > 0.9 && n.z > 0.15;
+    check('G12 F02-live rotate 0->90 keeps 36 panels on 4x30 flat roof (flips to ngang, still south, inside roof)', before.panels === 36 && m.panels === 36 && m.panels === m.placed && m.badCorners === 0 && flipped.dir === 'ngang' && flipped.count === 36 && m.flat.every(south),
+      { before: before.panels, after: m.panels, placed: m.placed, badCorners: m.badCorners, ...flipped });
+  });
+
   for (const config of [
     { roofType: 'ton', mount: 'khungsat' },
     { roofType: 'bang', mount: 'khungsat', houseAngle: 90, rackH: 1 },

@@ -2230,6 +2230,14 @@ function placeStringOnSlope(slope, wanted, dir) {
   if (free < 1) return { error: "full", cap, used, free };
   const want = Math.min(wanted, free);
   let plan = planPlacement(slope, want, dir);
+  // F02-live (v1.27): như revalidateStrings — giàn mái bằng xoay theo nhà nên hướng tấm
+  // cũ có thể không đủ chỗ trong khi hướng còn lại vừa đủ. Thử hướng còn lại trước khi
+  // chấp nhận thiếu tấm; chỉ lấy phương án đặt được nhiều tấm hơn (hòa thì giữ hướng cũ).
+  if (isFlatRack(slope) && (!plan || plan.count < want)) {
+    const altDir = dir === "doc" ? "ngang" : "doc";
+    const altPlan = planPlacement(slope, want, altDir);
+    if (altPlan && (!plan || altPlan.count > plan.count)) { plan = altPlan; dir = altDir; }
+  }
   let repacked = false;
   if (!plan) {
     const rp = repackSlope(slope, dir, want);
@@ -2542,7 +2550,30 @@ function revalidateStrings() {
     str.constraintInvalid = null;
     const slope = slopeByKey(str.slopeKey);
     if (!slope) { str.constraintInvalid = "Mặt mái không còn tồn tại"; continue; }
-    const lay = layoutSlots(str.count, str.dir, slope, str.rot), fps = reserved.get(slope.key);
+    let lay = layoutSlots(str.count, str.dir, slope, str.rot);
+    const fps = reserved.get(slope.key);
+    // F02-live (v1.27): giàn mái bằng xoay theo nhà (flatRackYaw) nên sức chứa theo hướng
+    // tấm cũ có thể tụt — vd. mái 4×30m: dọc vừa 36 tấm ở góc 0° nhưng chỉ vừa 25 tấm
+    // ở góc 90°, làm mất 11 tấm dù giàn vẫn hướng Nam. Thử hướng còn lại (ngang vừa
+    // 36 tấm ở 90°) và chỉ đổi khi bố cục ĐẦY ĐỦ đặt vừa thật (insideRoof + không đè
+    // vật cản); không vừa thì giữ hành vi cũ (cảnh báo + thiếu tấm). Chỉ áp cho giàn
+    // mái bằng và chuỗi chưa xoay — mái dốc không đổi sức chứa theo hướng nhà.
+    // Không tự đổi với chuỗi đang có tấm tắt (disabled): chỉ số slot của tấm tắt gắn
+    // với bố cục cũ, đổi hướng sẽ gán nhầm tấm tắt sang vị trí khác.
+    if (isFlatRack(slope) && (str.rot % 180) === 0 && lay.capacity < str.count && normalizedDisabled(str, lay.slots.length).size === 0) {
+      const altDir = str.dir === "doc" ? "ngang" : "doc";
+      const altLay = layoutSlots(str.count, altDir, slope, str.rot);
+      if (altLay.capacity >= str.count) {
+        const altOk = p => insideRoof(slope, p.cx, p.cy, altLay, str.rot) && !collides(p.cx, p.cy, altLay, fps, str.rot, slope);
+        let altSpot = { cx: str.cx, cy: str.cy };
+        if (!altOk(altSpot)) altSpot = clampSpot(slope, altLay, str.cx, str.cy, str.rot);
+        if (altSpot && !altOk(altSpot)) altSpot = findFreeSpot(slope, altLay, str.rot, fps);
+        if (altSpot) {
+          str.dir = altDir; state.dirChoice = altDir; lay = altLay;
+          if (!applying) notify(`Đã xoay hướng tấm chuỗi sang “${altDir === "doc" ? "dọc" : "ngang"}” để giữ đủ ${str.count} tấm sau khi đổi hướng nhà.`, "info");
+        }
+      }
+    }
     if (!lay.slots.length) { str.constraintInvalid = "Mặt mái không đủ chỗ cho một tấm"; continue; }
     const valid = p => insideRoof(slope, p.cx, p.cy, lay, str.rot) && !collides(p.cx, p.cy, lay, fps, str.rot, slope);
     let spot = { cx: str.cx, cy: str.cy };
@@ -3133,6 +3164,9 @@ function calcSolarFactor() {
     const slope = slopeByKey(str.slopeKey), n = placedPanels(str);
     if (!slope || n <= 0) continue;
     const normal = slope.n.clone();
+    // F03(a)-live (v1.27): giàn mái bằng CỐ Ý luôn hướng Nam thế giới — flatRackYaw =
+    // -(houseAngle+rot) triệt tiêu với +houseAngle ở dưới (hợp = -rot), nên hệ số đón
+    // nắng KHÔNG đổi khi xoay nhà là đúng thiết kế, không phải lỗi. Đừng "sửa" nó.
     if (isFlatRack(slope)) normal.set(0, Math.cos(THREE.MathUtils.degToRad(state.rackTilt)), Math.sin(THREE.MathUtils.degToRad(state.rackTilt)))
       .applyAxisAngle(new THREE.Vector3(0, 1, 0), flatRackYaw(str.rot));
     normal.applyAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(state.houseAngle));
