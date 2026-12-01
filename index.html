@@ -3793,6 +3793,8 @@ if ($("optTiltBtn")) {
     $("rackTiltRange").value = 13;
     $("rackTiltVal").textContent = "13°";
     rebuildStringGroups();
+    // v1.28 tồn dư 1: đổi góc nghiêng khung có thể lật hướng (F02) — đồng bộ nhãn chuỗi.
+    renderStringList(); renderSelField();
     renderSummary();
     syncOptTiltBadge();
     scheduleHistory();
@@ -4018,6 +4020,8 @@ document.querySelectorAll("#mountOptions .opt").forEach(o => {
     document.querySelectorAll("#mountOptions .opt").forEach(x => x.classList.toggle("active", x === o));
     updateCustomFields();
     rebuildStringGroups();
+    // v1.28 tồn dư 1: đổi cách lắp cũng có thể lật hướng (F02) — đồng bộ nhãn chuỗi.
+    renderStringList(); renderSelField();
     renderSummary();
     scheduleHistory();
   };
@@ -4243,6 +4247,10 @@ function setHouseAngle(angle) {
   $("angleVal").textContent = angle + "° · " + getDirLabel(angle);
   houseGroup.rotation.y = THREE.MathUtils.degToRad(angle);
   if (state.mount === "khungsat" && slopes.some(isFlatSlope)) rebuildStringGroups();
+  // v1.28 tồn dư 1: revalidateStrings() có thể lật str.dir (F02) nhưng handler này
+  // không gọi renderStringList/renderSelField nên nhãn chuỗi + nút hướng vẫn hiện
+  // hướng cũ; vẽ lại ngay tại đây (không qua refreshAll để khỏi ghi lịch sử 2 lần).
+  renderStringList(); renderSelField();
   updateDirBtnActive();
   renderSummary(); // hệ số đón nắng PVGIS + kWh/tháng đổi theo hướng nhà — phải vẽ lại ngay (fix P1: trước đây kẹt giá trị cũ)
   scheduleHistory();
@@ -4261,6 +4269,8 @@ $("angleRange").addEventListener("input", () => {
   $("angleVal").textContent = state.houseAngle + "° · " + getDirLabel(state.houseAngle);
   houseGroup.rotation.y = THREE.MathUtils.degToRad(state.houseAngle);
   if (state.mount === "khungsat" && slopes.some(isFlatSlope)) rebuildStringGroups();
+  // v1.28 tồn dư 1: như setHouseAngle — lật hướng phải đồng bộ nhãn ngay khi kéo slider.
+  renderStringList(); renderSelField();
   updateDirBtnActive();
   renderSummary(); // như setHouseAngle — kéo slider hướng nhà cũng phải cập nhật đón nắng/kWh ngay
 });
