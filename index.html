@@ -3498,9 +3498,14 @@ function updateIoButtons() {
 }
 // ---- lưu tự động + bản lưu có tên ----
 function saveAuto() {
-  // F06: mọi thay đổi đi qua đây (kéo slider, mở bản lưu, undo/redo) → bỏ hash snapshot lúc copy
-  dropStaleShareHash();
-  try { localStorage.setItem(LS_AUTO, JSON.stringify(collectState())); } catch {}
+  // F06-live (v1.27): ghi autosave TRƯỚC, chỉ bỏ hash snapshot SAU khi ghi thành công.
+  // Nếu storage bị chặn (ghi lỗi) thì giữ lại hash làm bản khôi phục, đừng xóa bản sao
+  // duy nhất còn lại. Trả về true/false để boot quyết định có an toàn khi bỏ hash không.
+  // (Bỏ hash lúc sửa thì scheduleHistory() đã làm ngay; ở đây chỉ dọn nốt sau khi đã lưu.)
+  let saved = false;
+  try { localStorage.setItem(LS_AUTO, JSON.stringify(collectState())); saved = true; } catch {}
+  if (saved) dropStaleShareHash();
+  return saved;
 }
 function readDesigns() {
   try { const a = JSON.parse(localStorage.getItem(LS_LIST) || "[]"); return Array.isArray(a) ? a : []; } catch { return []; }
@@ -3568,9 +3573,15 @@ function deleteDesign() {
 // thay vì bị khóa vĩnh viễn vào snapshot lúc copy.
 let shareHashSnapshot = "";
 function dropStaleShareHash() {
-  if (!shareHashSnapshot || location.hash !== shareHashSnapshot) return;
-  shareHashSnapshot = "";
-  try { history.replaceState(null, "", location.pathname + location.search); } catch {}
+  // F06-live (v1.27): bỏ hash theo URL thực tế, không theo cờ shareHashSnapshot.
+  // Cờ có thể lệch với URL (replaceState lỗi, link #d= dán từ ngoài vào) khiến hash
+  // cũ kẹt lại và đè autosave mới khi reload. Chỉ xóa cờ SAU khi replaceState thành
+  // công để lần sửa sau còn thử lại. Mọi thay đổi state đều đi qua đây (scheduleHistory/saveAuto).
+  if (!/^#d=/.test(location.hash)) { shareHashSnapshot = ""; return; }
+  try {
+    history.replaceState(null, "", location.pathname + location.search);
+    shareHashSnapshot = "";
+  } catch {}
 }
 function shareURL() {
   return location.origin + location.pathname + "#d=" + encodeURIComponent(JSON.stringify(collectState()));
@@ -4008,6 +4019,8 @@ document.querySelectorAll("#dirOptions .opt").forEach(o => {
 });
 // kích thước nhà
 function onHouseDimChange() {
+  dropStaleShareHash(); // F06-live (v1.27): đổi kích thước nhà là thay đổi state — bỏ hash
+  // snapshot ngay tại đây, không đợi refreshAll/scheduleHistory (đường repro live: 9m → copy link → 12m → reload về 9m).
   const w = parseFloat($("houseW").value), l = parseFloat($("houseL").value);
   if (w >= 4 && w <= 30) { state.houseW = w; $("wLabel").textContent = w + " m"; }
   if (l >= 4 && l <= 30) { state.houseL = l; $("lLabel").textContent = l + " m"; }
