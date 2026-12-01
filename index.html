@@ -3334,6 +3334,7 @@ function refreshAll() {
 const LS_AUTO = "solar3d.autosave.v1";
 const LS_LIST = "solar3d.designs.v1";
 let applying = false;               // đang khôi phục → không ghi lịch sử
+let bootDone = false; // v1.28 tồn dư 2: boot chưa xong thì CHƯA được bỏ hash #d= — xem dropStaleShareHash().
 let hist = [], histIdx = -1;        // lịch sử trạng thái (JSON)
 let histTimer = null;
 
@@ -3607,6 +3608,12 @@ function deleteDesign() {
 // thay vì bị khóa vĩnh viễn vào snapshot lúc copy.
 let shareHashSnapshot = "";
 function dropStaleShareHash() {
+  // v1.28 tồn dư 2: KHÔNG bỏ hash khi boot chưa xong. Lệnh buildHouse(); refreshAll();
+  // ở cuối script chạy TRƯỚC boot() và refreshAll -> scheduleHistory -> hàm này,
+  // nên v1.27 đã xóa link #d= dán từ ngoài vào trước khi boot kịp đọc — tab mới mở
+  // link chia sẻ lại tải autosave thay vì thiết kế trong link. Chỉ sau boot mới
+  // được dọn hash (khi đó autosave đã lưu bền thiết kế trong link).
+  if (!bootDone) return;
   // F06-live (v1.27): bỏ hash theo URL thực tế, không theo cờ shareHashSnapshot.
   // Cờ có thể lệch với URL (replaceState lỗi, link #d= dán từ ngoài vào) khiến hash
   // cũ kẹt lại và đè autosave mới khi reload. Chỉ xóa cờ SAU khi replaceState thành
@@ -5420,6 +5427,9 @@ updateCustomFields();
       }
     } catch {}
   }
+  // v1.28 tồn dư 2: boot đã đọc xong mọi nguồn khôi phục (VCC -> #d= -> autosave) —
+  // từ đây saveAuto() mới được bỏ hash (sau khi autosave đã lưu bền).
+  bootDone = true;
   recordHistory();
   renderDesigns();
   updateIoButtons();
