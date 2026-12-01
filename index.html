@@ -5215,24 +5215,14 @@ $("exportPdfBtn").onclick = exportPDF;
 $("resetBtn").onclick = () => {
   for (const s of state.strings) if (s.group) { disposeTree(s.group); houseGroup.remove(s.group); }
   Object.assign(state, DEFAULTS, { strings: [], selectedId: null, nextId: 1 });
-  $("houseW").value = 9; $("houseL").value = 11;
-  $("countInput").value = 9;
-  $("angleRange").value = 0; $("angleVal").textContent = "0° · Bắc (0°)";
-  updateDirBtnActive();
-  $("roofAngleRange").value = 26; $("roofAngleVal").textContent = "26°";
-  $("midFlatRange").value = 40; $("midFlatVal").textContent = "40%";
-  $("ridgePctRange").value = 50; $("ridgePctVal").textContent = "50 : 50";
-  $("wallHRange").value = 3; $("wallHVal").textContent = "3.0 m";
-  $("hourRange").value = 12; $("hourVal").textContent = "12h";
-  updateSun();
-  houseGroup.rotation.y = 0;
-  document.querySelectorAll("#mountOptions .opt").forEach(x =>
-    x.classList.toggle("active", x.dataset.v === "apmai"));
-  // trước đây ô "Loại mái" bị kẹt ở loại vừa chọn (state về tôn nhưng chip vẫn sáng loại cũ)
-  renderRoofOptions();
-  updateCustomFields();
+  // v1.28 tồn dư 3: đồng bộ TOÀN BỘ panel theo state thay vì gán tay từng ô — bản gán
+  // tay cũ quên wLabel/lLabel (nhãn rộng/dài hiển thị giá trị cũ sau Reset) và các
+  // nhãn edge/rack/tilt/spacing, ô target kWp, checkbox tum/bồn/setback. syncUIFromState()
+  // đã gọi buildHouse()+refreshAll() nên KHÔNG gọi lại nữa (tránh dựng lại 2 lần);
+  // gán tay không phát sự kiện input/change nên không gây lặp. Lịch sử/autosave vẫn
+  // được ghi qua refreshAll() -> scheduleHistory() như trước.
+  syncUIFromState();
   $("notice").style.display = "none";
-  buildHouse(); refreshAll();
 };
 // mobile bottom sheet
 $("fab").onclick = () => $("app").classList.add("panel-open");
