@@ -2555,22 +2555,22 @@ function revalidateStrings() {
     // F02-live (v1.27): giàn mái bằng xoay theo nhà (flatRackYaw) nên sức chứa theo hướng
     // tấm cũ có thể tụt — vd. mái 4×30m: dọc vừa 36 tấm ở góc 0° nhưng chỉ vừa 25 tấm
     // ở góc 90°, làm mất 11 tấm dù giàn vẫn hướng Nam. Thử hướng còn lại (ngang vừa
-    // 36 tấm ở 90°) và chỉ đổi khi bố cục ĐẦY ĐỦ đặt vừa thật (insideRoof + không đè
-    // vật cản); không vừa thì giữ hành vi cũ (cảnh báo + thiếu tấm). Chỉ áp cho giàn
+    // 36 tấm ở 90°). Chọn hướng đặt được nhiều tấm hơn kể cả chưa đủ count, giữ count
+    // gốc để khôi phục; vẫn kiểm biên mái/va chạm và giữ hướng cũ khi hòa. Chỉ áp cho giàn
     // mái bằng và chuỗi chưa xoay — mái dốc không đổi sức chứa theo hướng nhà.
     // Không tự đổi với chuỗi đang có tấm tắt (disabled): chỉ số slot của tấm tắt gắn
     // với bố cục cũ, đổi hướng sẽ gán nhầm tấm tắt sang vị trí khác.
-    if (isFlatRack(slope) && (str.rot % 180) === 0 && lay.capacity < str.count && normalizedDisabled(str, lay.slots.length).size === 0) {
+    if (isFlatRack(slope) && (str.rot % 180) === 0 && lay.capacity < str.count && normalizedDisabled(str, str.count).size === 0) {
       const altDir = str.dir === "doc" ? "ngang" : "doc";
       const altLay = layoutSlots(str.count, altDir, slope, str.rot);
-      if (altLay.capacity >= str.count) {
+      if (altLay.slots.length > lay.slots.length) {
         const altOk = p => insideRoof(slope, p.cx, p.cy, altLay, str.rot) && !collides(p.cx, p.cy, altLay, fps, str.rot, slope);
         let altSpot = { cx: str.cx, cy: str.cy };
         if (!altOk(altSpot)) altSpot = clampSpot(slope, altLay, str.cx, str.cy, str.rot);
         if (altSpot && !altOk(altSpot)) altSpot = findFreeSpot(slope, altLay, str.rot, fps);
         if (altSpot) {
           str.dir = altDir; state.dirChoice = altDir; lay = altLay;
-          if (!applying) notify(`Đã xoay hướng tấm chuỗi sang “${altDir === "doc" ? "dọc" : "ngang"}” để giữ đủ ${str.count} tấm sau khi đổi hướng nhà.`, "info");
+          if (!applying) notify(`Đã xoay hướng tấm chuỗi sang “${altDir === "doc" ? "dọc" : "ngang"}” — đặt được ${lay.slots.length}/${str.count} tấm sau khi đổi hướng nhà.`, "info");
         }
       }
     }
@@ -3624,6 +3624,28 @@ function dropStaleShareHash() {
     shareHashSnapshot = "";
   } catch {}
 }
+// Dùng chung cho boot và điều hướng cùng tab; chỉ loại link hỏng, không nhập lại scene.
+function readSharedSceneHash() {
+  const match = location.hash.match(/^#d=(.*)$/);
+  if (!match) return null;
+  try {
+    const data = JSON.parse(decodeURIComponent(match[1]));
+    if (!data || typeof data !== "object" || Array.isArray(data)
+      || typeof data.roofType !== "string" || !Array.isArray(data.strings)) {
+      throw new Error("Dữ liệu link không phải thiết kế 3D");
+    }
+    return data;
+  } catch {
+    try {
+      history.replaceState(history.state, "", location.pathname + location.search);
+      shareHashSnapshot = "";
+      notify("Link chia sẻ không hợp lệ — đã bỏ link lỗi và giữ thiết kế hiện tại.", "warn");
+    } catch {}
+    return null;
+  }
+}
+window.addEventListener("hashchange", readSharedSceneHash);
+window.addEventListener("popstate", readSharedSceneHash);
 function shareURL() {
   return location.origin + location.pathname + "#d=" + encodeURIComponent(JSON.stringify(collectState()));
 }
@@ -4042,11 +4064,12 @@ document.querySelectorAll("#dirOptions .opt").forEach(o => {
     if (next === str.dir) return;
     const slope = slopeByKey(str.slopeKey);
     const prev = str.dir;
-    // đổi hướng làm chuỗi rộng/dài hơn: kiểm tra còn vừa mái và không đè chuỗi khác
+    // Cho đổi hướng phần đang vừa mái, giữ count gốc để khôi phục khi đủ sức chứa.
+    // Vẫn chặn bố cục rỗng, vượt biên hoặc va chạm với chuỗi khác.
     str.dir = next;
     const lay = layoutSlots(str.count, str.dir, slope, str.rot);
     const p = clampSpot(slope, lay, str.cx, str.cy, str.rot);
-    const bad = !lay.fits
+    const bad = !lay.slots.length
       || !insideRoof(slope, p.cx, p.cy, lay, str.rot)
       || collides(p.cx, p.cy, lay, otherFootprints(slope, str.id), str.rot, slope);
     if (bad) {
@@ -5256,15 +5279,14 @@ updateCustomFields();
   const hasKwp = params.has('kwp');
   const hasRoof = params.has('roof');
   const hasPanels = params.has('panels');
-  const sharedScene = location.hash.match(/^#d=(.+)$/);
+  const sharedScene = readSharedSceneHash();
 
   // A VCC editor URL may include both coarse quote fields and an exact saved scene.
   // Restore the scene first so polygon/layout/obstacles are not replaced by estimates.
   if (sharedScene && (fromVcc || hasKwp || hasRoof || hasPanels)) {
     try {
       applying = true;
-      const data = JSON.parse(decodeURIComponent(sharedScene[1]));
-      if (applyState(data)) {
+      if (applyState(sharedScene)) {
         const target = Number(params.get('kwp'));
         if (Number.isFinite(target) && target > 0 && target <= 100) state.targetKwp = target;
         if (params.get('c_name') || params.get('c_addr')) {
@@ -5397,11 +5419,10 @@ updateCustomFields();
   }
 
   // 2. Link chia sẻ (#d=...)
-  const m = location.hash.match(/^#d=(.+)$/);
-  if (!restored && m) {
+  if (!restored && sharedScene) {
     try {
       applying = true;
-      if (applyState(JSON.parse(decodeURIComponent(m[1])))) restored = true;
+      if (applyState(sharedScene)) restored = true;
     } catch (err) { console.warn("Link chia sẻ không hợp lệ", err); }
     applying = false;
     if (restored) notify("Đã mở thiết kế từ link chia sẻ.", "ok");
