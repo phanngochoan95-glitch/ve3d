@@ -2,7 +2,7 @@
 
 Ngày: 04/12/2026. Nền: `75c5457a62861c461fb3d24fd1f5306650e3a5cc`.
 Worktree: `solar-3d-survey`, nhánh `feat/survey-input-phase1`.
-User chọn phương án B: phát triển riêng, chờ phần việc ở main đồng bộ xong mới gộp. Không merge/cherry-pick/stash bản main trong quá trình này.
+User chọn phương án B để phát triển riêng. Ngày 04/12/2026 user xác nhận bên main đã xong và yêu cầu đối chiếu, gộp rồi push. Bản khảo sát đã tích hợp với `c5efc1f` (V1.27) theo mục Kiểm chứng tích hợp bên dưới.
 
 ## Phần đã triển khai
 
@@ -33,7 +33,7 @@ Toàn bộ runtime mới nằm trong `index.html`; không thêm framework hoặc
 - Dữ liệu tọa độ/tỉnh chưa thay quỹ đạo mặt trời hoặc hệ số sản lượng hiện tại; không trừ bóng đông chí thẳng vào kWh.
 - Offline đã kiểm lưu nháp và thông báo trạng thái khi app đang mở. Chưa có service worker; chưa cam kết cold reload offline khi HTML/vendor chưa cache.
 - Chưa có CI và chưa nâng schemaVersion 2. Không thêm CRM/tồn kho/app khảo sát riêng/hoàn vốn.
-- Không xóa hoặc tích hợp lô V1.27 đang có trong worktree main. Khi gộp phải đối chiếu thủ công các điểm `applyState`, `refreshAll`, `saveAuto`, `revalidateStrings`, CSV/PDF/payload và phần mobile; đây là các vị trí giao với lô sửa kia.
+- Đã tích hợp lô V1.27 từ `c5efc1f`, giữ các sửa tum, tour, nhãn năng lượng trước che bóng và `buildReportFacts`. CSV/PDF/PNG/VCC kiểm tra cả hình học vật cản và dữ liệu khảo sát. Bản lưu cũ vẫn sắp cặp MPPT; UI cũ giữ đầu vừa chỉnh. Chế độ khảo sát tiếp tục giữ số nhập lỗi trong nháp và kiểm tra nghiêm trước chốt.
 
 ## Kiểm chứng
 
@@ -52,4 +52,19 @@ Chạy từ worktree này, tuần tự, Chrome headless profile/cổng riêng qu
 
 Tổng 117 assertion đạt, test âm tách riêng. Ảnh và JSON kết quả nằm trong TEMP, không đưa vào repo. Test PDF kiểm HTML in và lệnh gọi print; chưa kiểm tài liệu PDF phát hành qua VCC thật. Kết quả offline không đại diện cold reload mất mạng.
 
-Trạng thái bàn giao: thay đổi chưa commit/push, chưa merge/deploy. Khi user đồng bộ main xong, đối chiếu lại trạng thái mới rồi mới tích hợp; không dùng `git merge` nhánh này khi các thay đổi còn chưa commit vì nó chưa mang nội dung mới trong lịch sử Git.
+## Kiểm chứng tích hợp với main V1.27 — 04/12/2026
+
+Đã giải quyết 7 điểm xung đột trong `index.html`, giữ hai bộ kiểm tra đầu ra, trường geometryWarnings và các hàm report/debug của V1.27. Chênh lệch so với main `c5efc1f` chỉ gồm `index.html`, hai test khảo sát mới và tài liệu này; không thay các test V1.27 bằng bản cũ.
+
+| Suite trên bản tích hợp | Kết quả |
+| --- | --- |
+| Survey phase 1 / contract | 35/35 + 11/11 |
+| V1.27 edges / reports / consistency | 30/30 + 20/20 + 9/9 |
+| Orientation/navigation / geometry / v125 / quote | 39/39 + 16/16 + 7/7 + 9/9 |
+| Điện / taste2 / combo / v116 / v120 | 5/5 + 22/22 + 9/9 + 7/7 + 12/12 |
+| Runner tự kiểm lỗi assertion | Exit 1 đúng kỳ vọng |
+| Syntax/importmap và diff whitespace | PASS |
+
+Tổng 231 kiểm tra đạt, test âm tách riêng. Đã xem ảnh desktop và mobile 375×812 trên bản tích hợp. Hash SHA256 nguồn runtime đã kiểm trước Git chuẩn hóa EOL: `02d2b608d10b261816b2a5f032e48f83e195192c7abb098c3b56865fde95d20b`.
+
+Commit/push thực hiện trên main theo yêu cầu user; xem lịch sử Git và ghi chú bộ nhớ dự án để biết SHA cuối. Không suy kết quả push thành xác nhận Render đã deploy. Các giới hạn VCC/Đợt 2 ở trên vẫn giữ nguyên.
