@@ -278,6 +278,28 @@
     }
     .app { display: none !important; }
   }
+
+  /* Survey form follows the host simulator's tokens. */
+  #surveyField {border:1px solid var(--accent-border);border-radius:var(--radius-md);padding:12px;margin:16px 0}
+  #surveyField summary {cursor:pointer;font-size:13px;font-weight:700}
+  .survey-help,.survey-error {font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+  .survey-help {color:var(--ink-secondary);margin:8px 0}.survey-error {color:#a61b1b;margin:4px 0}
+  .survey-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  #surveyField label {display:block;font-size:12px;margin:8px 0 4px}
+  #surveyField input:not([type=checkbox]),#surveyField textarea,#surveyField select {width:100%;min-width:0;min-height:42px;box-sizing:border-box;padding:9px;border:1px solid var(--border);border-radius:var(--radius-sm);font:inherit;font-size:13px;background:#fff;color:var(--ink-primary)}
+  #surveyField [aria-invalid=true] {border:2px solid #b91c1c!important}
+  #surveyField button {min-height:44px;padding:8px 10px;white-space:normal}
+  .survey-actions,.survey-steps {display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+  .survey-steps button {flex:1 1 28%;border:1px solid var(--border);border-radius:6px;background:#f5f8fb;color:var(--ink-primary);font:inherit;font-size:12px;cursor:pointer}
+  .survey-steps button[aria-current=step] {border-color:var(--accent);color:var(--accent);background:var(--accent-subtle);font-weight:700}
+  .survey-card {padding:10px;margin:10px 0;border:1px solid var(--border);border-radius:8px}.survey-card h3 {font-size:13px;margin:0 0 8px}
+  .survey-table-wrap {overflow:auto}.survey-table {width:100%;border-collapse:collapse;font-size:12px;margin:8px 0}
+  .survey-table th,.survey-table td {text-align:left;vertical-align:top;padding:8px 5px;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+  .survey-table th {background:var(--accent-subtle)}#surveyErrors {border:1px solid #b91c1c;padding:10px;border-radius:6px;max-height:180px;overflow:auto}
+  #surveyPhotosList img {width:90px;height:70px;object-fit:cover;border-radius:4px}
+  #pSurveyReport {font-size:12px}#pSurveyReport table {width:100%;border-collapse:collapse}#pSurveyReport td,#pSurveyReport th {border-bottom:1px solid #d6dbe0;text-align:left;padding:6px}
+  @media(max-width:760px) {.app.survey-active.panel-open .canvas-wrap {height:auto;bottom:64dvh}.app.survey-active .panel {max-height:64dvh}.app.survey-active .panel-backdrop {pointer-events:none;background:transparent;backdrop-filter:none}.survey-grid {gap:8px}}
+
 </style>
 <script type="importmap">
 {
@@ -358,6 +380,12 @@
       <h1>Mô phỏng 3D · Đặt chuỗi pin thủ công</h1>
       <p class="sub">Nhập số tấm, bấm Thêm. Mỗi chuỗi giữ độc lập.</p>
 
+      <details id="surveyField" class="field" open>
+        <summary>Khảo sát hiện trường → thiết kế 3D</summary>
+        <p class="survey-help">Số đo, vị trí thiết bị và BoQ đi cùng bản vẽ. Nháp chỉ lưu trên máy; chưa đồng bộ VCC.</p>
+        <button type="button" class="frame-action" id="surveyStart">Bắt đầu khảo sát</button>
+        <div id="surveyBody" hidden></div><p id="surveyStorage" class="survey-help" role="status" aria-live="polite"></p>
+      </details>
       <div class="field">
         <label>Loại mái</label>
         <div class="options" id="roofOptions"></div>
@@ -733,6 +761,7 @@
     </table>
   </div>
 
+  <section id="pSurveyReport" hidden></section>
   <div id="pBomContainer" style="border: 1px solid #d6dbe0; border-radius: 8px; padding: 12px; margin-bottom: 16px;">
     <h3 style="font-size: 14px; margin: 0 0 8px; color: #1473e6;">📦 DỰ TOÁN KHỐI LƯỢNG VẬT TƯ KHUNG GIÀN (SẮT THÉP & PHỤ KIỆN)</h3>
     <table style="width: 100%; font-size: 12px; border-collapse: collapse; text-align: left;">
@@ -819,6 +848,7 @@ const DEFAULTS = {
   panelVmp: 44.33,      // Vmp tấm (V) — datasheet LONGi LR7-72HGD 620M
   roofPoly: null,       // K6-P2: vùng mái ĐA GIÁC vẽ tay [{x,z},…] (m, toạ độ nhà) — vùng mái THẬT dùng đặt pin; null = dùng nguyên mái W×L
   targetKwp: null,      // kWp mục tiêu khách yêu cầu (nhập từ ô "Công suất (kWp)") — null = không đặt mục tiêu; nhỏ hơn mức xếp được sẽ cảnh báo shortfall
+  survey: null, externalDevices: null, boqPanel: null, // optional survey v1 extensions
   customerInfo: null,   // F12: thông tin khách đến từ URL VCC, KHÔNG thuộc thiết kế đã lưu → reset/mở bản lưu phải xóa
 };
 const state = {
@@ -827,6 +857,7 @@ const state = {
   selectedId: null,
   nextId: 1,
 };
+let surveyReady=false, surveyStep=0, surveyFaceSignature="", surveyLoadingPhoto=false;
 let slopes = []; // rebuilt với house: {key,label,origin,u,v,n,uLen,vLen,uHalfAt(v),mesh}
 
 /* ============================== Khung cảnh ============================== */
@@ -2583,6 +2614,13 @@ function revalidateStrings() {
     }
     if (!spot) { str.constraintInvalid = "Không còn vị trí hợp lệ trong mái/vùng đặt hoặc đang vướng vật cản"; continue; }
     str.cx = spot.cx; str.cy = spot.cy;
+    if(state.survey) {
+      const n=lay.slots.length-normalizedDisabled(str,lay.slots.length).size;
+      const requested=str.count-normalizedDisabled(str,str.count).size;
+      if(n<requested) {str.constraintInvalid="STR_GEOMETRY: chưa đặt đủ số tấm yêu cầu";continue;}
+      if(n>0 && n*state.panelVoc*1.05>state.mpptMax) {str.constraintInvalid="VOC_HIGH: giảm số tấm nối tiếp hoặc kiểm tra inverter";continue;}
+      if(n>0 && n*state.panelVmp*.88<state.mpptMin) {str.constraintInvalid="VMP_LOW: tăng số tấm nối tiếp hoặc kiểm tra MPPT";continue;}
+    }
     if (lay.slots.length > normalizedDisabled(str, lay.slots.length).size) fps.push(stringFootprint(slope, str));
   }
 }
@@ -3322,6 +3360,8 @@ function renderSummary() {
     : "Kéo để xoay góc nhìn · Chụm 2 ngón để zoom";
 }
 function refreshAll() {
+  if(state.survey) rebuildStringGroups();
+  renderSurvey();
   renderStringList();
   renderSelField();
   renderSummary();
@@ -3346,6 +3386,7 @@ function clampNum(v, lo, hi, dflt) {
 function collectState() {
   return {
     v: 1,
+    ...collectSurveyState(),
     roofType: state.roofType, houseW: state.houseW, houseL: state.houseL, mount: state.mount,
     roofAngle: state.roofAngle, midFlatPct: state.midFlatPct, wallH: state.wallH, ridgePct: state.ridgePct,
     houseAngle: state.houseAngle, hour: state.hour, edgeMargin: state.edgeMargin,
@@ -3373,7 +3414,13 @@ function collectState() {
 }
 // đổ trạng thái đã lưu vào app (chịu được dữ liệu cũ/thiếu trường)
 function applyState(d) {
-  if (!d || typeof d !== "object") return false;
+  const checked=validateImportedScene(d);
+  if(!checked.ok) {notify(checked.message,"warn");return false;}
+  d=checked.data;
+  const extension=readSurveyExtension(d);
+  if(!extension.ok) {notify(extension.message,"warn");return false;}
+  state.survey=extension.survey;state.externalDevices=extension.externalDevices;state.boqPanel=extension.boqPanel;
+  state.customerInfo=null;
   const validKeys = new Set(["trai", "phai", "bang", "bang-giua"]);
   state.roofType = ROOF_TYPES.some(t => t.v === d.roofType) ? d.roofType : "ton";
   state.houseW = clampNum(d.houseW, 4, 30, 9);
@@ -3424,7 +3471,9 @@ function applyState(d) {
     }));
   state.nextId = state.strings.length + 1;
   state.selectedId = state.strings[0]?.id ?? null;
+  if(surveyReady && state.survey) {renderSurveyDevices();renderSurveyPhotos();}
   syncUIFromState();
+  if(checked.adjustments.length) notify(checked.adjustments.join(" · "),"warn");
   return true;
 }
 function getDirLabel(deg) {
@@ -3506,6 +3555,7 @@ function recordHistory() {
 }
 function scheduleHistory() {
   if (applying) return;
+  if(state.survey) state.survey.status="draft";
   dropStaleShareHash(); // F06: bỏ hash ngay khi state đổi, không chờ debounce 400ms
   clearTimeout(histTimer);
   histTimer = setTimeout(() => { recordHistory(); saveAuto(); }, 400);
@@ -3538,7 +3588,8 @@ function saveAuto() {
   // duy nhất còn lại. Trả về true/false để boot quyết định có an toàn khi bỏ hash không.
   // (Bỏ hash lúc sửa thì scheduleHistory() đã làm ngay; ở đây chỉ dọn nốt sau khi đã lưu.)
   let saved = false;
-  try { localStorage.setItem(LS_AUTO, JSON.stringify(collectState())); saved = true; } catch {}
+  try {localStorage.setItem(LS_AUTO,JSON.stringify(collectState()));saved=true;} catch(error) {console.warn("Không lưu được nháp",error);}
+  setSurveyStorage(saved?"Nháp đã lưu trên máy — chưa đồng bộ VCC.":"Chưa lưu được nháp: bộ nhớ đầy/bị chặn. Tải file dự án để giữ dữ liệu.");
   if (saved) dropStaleShareHash();
   return saved;
 }
@@ -3546,7 +3597,7 @@ function readDesigns() {
   try { const a = JSON.parse(localStorage.getItem(LS_LIST) || "[]"); return Array.isArray(a) ? a : []; } catch { return []; }
 }
 function writeDesigns(list) {
-  try { localStorage.setItem(LS_LIST, JSON.stringify(list.slice(0, 30))); } catch {}
+  try {localStorage.setItem(LS_LIST,JSON.stringify(list.slice(0,30)));return true;} catch {notify("Không lưu được bản thiết kế. Tải file dự án để giữ dữ liệu.","warn");return false;}
 }
 function renderDesigns(selectedIndex) {
   const sel = $("designSelect");
@@ -3575,7 +3626,7 @@ function saveDesign() {
   const name = ($("designName").value || "").trim() ||
     `Thiết kế ${nPanels} tấm · ${fmtKw(kwOf(nPanels))} kWp`;
   list.unshift({ name, ts: Date.now(), data: collectState() });
-  writeDesigns(list);
+  if(!writeDesigns(list)) return;
   $("designName").value = "";
   renderDesigns(0);
   notify(`Đã lưu "${name}".`, "ok");
@@ -3586,7 +3637,9 @@ function loadDesign() {
   const d = list[i];
   if (!d) { notify("Chưa chọn bản lưu nào.", "warn"); return; }
   applying = true;
-  try { applyState(d.data); } finally { applying = false; }
+  let loaded=false;
+  try {loaded=applyState(d.data);} finally {applying=false;}
+  if(!loaded) return;
   state.customerInfo = null; // F12: bản lưu không chứa khách hàng — không giữ khách của phiên trước
   recordHistory();
   saveAuto();
@@ -3629,17 +3682,19 @@ function readSharedSceneHash() {
   const match = location.hash.match(/^#d=(.*)$/);
   if (!match) return null;
   try {
+    if(match[1].length>65536) throw new Error("LINK_LONG");
     const data = JSON.parse(decodeURIComponent(match[1]));
     if (!data || typeof data !== "object" || Array.isArray(data)
       || typeof data.roofType !== "string" || !Array.isArray(data.strings)) {
       throw new Error("Dữ liệu link không phải thiết kế 3D");
     }
     return data;
-  } catch {
+  } catch(error) {
+    console.warn("Link dữ liệu hỏng/quá dài",error);
     try {
       history.replaceState(history.state, "", location.pathname + location.search);
       shareHashSnapshot = "";
-      notify("Link chia sẻ không hợp lệ — đã bỏ link lỗi và giữ thiết kế hiện tại.", "warn");
+      notify(error.message==="LINK_LONG"?"LINK_LONG: Link quá dài. Dùng file dự án để gửi đầy đủ.":"LINK_BAD: Link dữ liệu hỏng. Xin gửi lại link; đã giữ thiết kế hiện tại.","warn");
     } catch {}
     return null;
   }
@@ -3647,10 +3702,13 @@ function readSharedSceneHash() {
 window.addEventListener("hashchange", readSharedSceneHash);
 window.addEventListener("popstate", readSharedSceneHash);
 function shareURL() {
-  return location.origin + location.pathname + "#d=" + encodeURIComponent(JSON.stringify(collectState()));
+  const data=encodeURIComponent(JSON.stringify(collectState()));
+  if(data.length>65536) {notify("LINK_LONG: Link quá dài. Tải file dự án để gửi đủ ảnh và dữ liệu; không lược bỏ nội dung.","warn");return null;}
+  return location.origin+location.pathname+"#d="+data;
 }
 async function copyShareLink() {
   const url = shareURL();
+  if(!url) return;
   const hash = "#d=" + encodeURIComponent(JSON.stringify(collectState()));
   try { history.replaceState(null, "", hash); shareHashSnapshot = hash; } catch {}
   try {
@@ -3662,6 +3720,7 @@ async function copyShareLink() {
 }
 // ---- xuất CSV cho báo giá ----
 function exportCSV() {
+  if(!ensureSurveyValid()) return false;
   const rows = [];
   const push = arr => rows.push(arr.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(","));
   const total = state.strings.reduce((a, s) => a + placedPanels(s), 0);
@@ -3716,6 +3775,7 @@ function exportCSV() {
     push(["Chân đế móng bê tông", "Cục móng bê tông 260×200×260 mm / bản mã", "chân", bom.numFeet, "—"]);
     push(["Phụ kiện kẹp tấm pin", `Gồm ${bom.numEndClamps} kẹp biên + ${bom.numMidClamps} kẹp giữa`, "cái", bom.numMidClamps + bom.numEndClamps, "—"]);
   }
+  appendSurveyCSV(push);
   const csv = "\uFEFF" + rows.join("\r\n");
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
   const a = document.createElement("a");
@@ -4394,7 +4454,8 @@ function prepareBaoGiaPayload() {
   return {
     type: "VCC_SOLAR_3D_DATA",
     schemaVersion: 1,
-    geometryValid: getLayoutWarnings().length === 0,
+    ...surveyPayload(),
+    geometryValid: getLayoutWarnings().length===0 && (!state.survey || validateSurvey().ok),
     kwp: Number(kwp.toFixed(2)),
     panels: placed,
     roof: state.roofType,
@@ -4448,6 +4509,7 @@ function isTrustedVccMessage(event) {
 
 // Chuyển dữ liệu sang Báo Giá VCC (hỗ trợ cả iframe embedded, window.opener và mở tab mới)
 function handleTransferToBaoGia() {
+  if(!ensureSurveyValid()) return false;
   const payload = prepareBaoGiaPayload();
   const targetOrigin = getVccPeerOrigin();
 
@@ -4471,12 +4533,15 @@ function handleTransferToBaoGia() {
   }
 
   // 3. Mở tab mới mang theo URL đầy đủ tham số
-  window.open(getBaoGiaUrl(), "_blank");
+  const url=getBaoGiaUrl(payload);if(!url) return false;
+  if(state.survey && new URL(url).searchParams.get("snapshotsOmitted")==="1" && !confirm("URL không chứa đủ 5 ảnh render do quá dài. Số đo, thiết bị và ảnh khảo sát vẫn được giữ. Tiếp tục gửi thiếu ảnh render? Hủy để mở từ VCC và gửi đầy đủ qua kết nối nhúng.")) return false;
+  window.open(url,"_blank");
 }
 
 // Lắng nghe yêu cầu lấy dữ liệu từ Báo Giá VCC
 window.addEventListener("message", (e) => {
   if (isTrustedVccMessage(e)) {
+    if(!ensureSurveyValid()) {e.source?.postMessage({type:"VCC_SOLAR_3D_ERROR",schemaVersion:1,errors:validateSurvey().errors},e.origin);return;}
     const payload = prepareBaoGiaPayload();
     if (e.source) {
       e.source.postMessage(payload, e.origin);
@@ -4485,8 +4550,7 @@ window.addEventListener("message", (e) => {
 });
 
 // Liên kết 2 chiều sang Báo Giá VCC (baogiacvcc.onrender.com)
-function getBaoGiaUrl() {
-  const payload = prepareBaoGiaPayload();
+function getBaoGiaUrl(payload=prepareBaoGiaPayload()) {
   const url = new URL(getVccPeerOrigin() + "/#/builder");
   url.searchParams.set("schemaVersion", payload.schemaVersion);
   url.searchParams.set("geometryValid", String(payload.geometryValid));
@@ -4507,7 +4571,7 @@ function getBaoGiaUrl() {
   // Keep URL fallback below practical browser length limits; full snapshots use postMessage.
   const snapshotsJson = JSON.stringify(payload.snapshots || []);
   if (snapshotsJson.length <= 350000) url.searchParams.set("snapshots", snapshotsJson);
-  else if (payload.snapshot && payload.snapshot.length <= 350000) url.searchParams.set("snapshot", payload.snapshot);
+  else {if(payload.snapshot && payload.snapshot.length<=350000) url.searchParams.set("snapshot",payload.snapshot);url.searchParams.set("snapshotsOmitted","1");}
   if (state.customerInfo?.name) url.searchParams.set("c_name", state.customerInfo.name);
   if (state.customerInfo?.address) url.searchParams.set("c_addr", state.customerInfo.address);
   if (state.customerInfo?.lat != null) url.searchParams.set("lat", state.customerInfo.lat);
@@ -4523,6 +4587,10 @@ function getBaoGiaUrl() {
   }
   url.searchParams.set("bifacialGainPct", payload.bifacialGainPct);
   url.searchParams.set("from", "ve3d");
+  if(state.survey && url.toString().length>65536) {
+    url.searchParams.delete("snapshots");url.searchParams.delete("snapshot");url.searchParams.set("snapshotsOmitted","1");
+    if(url.toString().length>65536) {notify("LINK_LONG: Dùng file dự án hoặc mở từ VCC để gửi đầy đủ qua postMessage.","warn");return null;}
+  }
   return url.toString();
 }
 
@@ -4941,6 +5009,7 @@ function captureStandardSnapshots() {
   return snaps;
 }
 $("saveBtn").onclick = () => {
+  if(!ensureSurveyValid()) return false;
   const out = renderSnapshotCanvas();
   out.toBlob(blob => {
     const a = document.createElement("a");
@@ -4952,6 +5021,7 @@ $("saveBtn").onclick = () => {
 };
 // K6: tải riêng bản vẽ mặt bằng 2D (PNG, có kích thước + thước tỷ lệ)
 $("planBtn").onclick = () => {
+  if(!ensureSurveyValid()) return false;
   const out = renderPlanCanvas();
   out.toBlob(blob => {
     const a = document.createElement("a");
@@ -5105,6 +5175,8 @@ polyCanvas.addEventListener("mousemove", (e) => {
 polyCanvas.addEventListener("mouseleave", () => { polyHover = null; polyDraw(); });
 polyCanvas.addEventListener("dblclick", (e) => { e.preventDefault(); $("polySave").click(); });
 function exportPDF() {
+  if(!ensureSurveyValid()) return false;
+  renderSurveyPrint();
   const canvasOut = renderSnapshotCanvas();
   $("printImg").src = canvasOut.toDataURL("image/png");
   $("printDate").textContent = new Date().toLocaleString("vi-VN");
@@ -5251,6 +5323,380 @@ $("resetBtn").onclick = () => {
 $("fab").onclick = () => $("app").classList.add("panel-open");
 $("panelClose").onclick = () => $("app").classList.remove("panel-open");
 $("backdrop").onclick = () => $("app").classList.remove("panel-open");
+
+
+/* Survey v1: optional, isolated from legacy scenes. Raw measurements never replace valid geometry by coercion. */
+const SURVEY_FACES=["trai","phai","bang","bang-giua"];
+const SURVEY_PLACES={trong_nha:"Trong nhà",ngoai_troi:"Ngoài trời",san_thuong:"Sân thượng"};
+const SURVEY_REASONS=["không có model 3D","mái không đủ chỗ","vị trí đặc biệt","thiết bị đặt trong nhà"];
+const SURVEY_OUTSIDE_LABEL="Ngoài mô hình 3D — chỉ tính trong báo giá";
+// Legacy names are keys for the existing VCC yield table, not an administrative registry.
+const SURVEY_PROVINCES="An Giang|Bà Rịa - Vũng Tàu|Bắc Giang|Bắc Kạn|Bạc Liêu|Bắc Ninh|Bến Tre|Bình Định|Bình Dương|Bình Phước|Bình Thuận|Cà Mau|Cần Thơ|Cao Bằng|Đà Nẵng|Đắk Lắk|Đắk Nông|Điện Biên|Đồng Nai|Đồng Tháp|Gia Lai|Hà Giang|Hà Nam|Hà Nội|Hà Tĩnh|Hải Dương|Hải Phòng|Hậu Giang|Hòa Bình|Hưng Yên|Khánh Hòa|Kiên Giang|Kon Tum|Lai Châu|Lâm Đồng|Lạng Sơn|Lào Cai|Long An|Nam Định|Nghệ An|Ninh Bình|Ninh Thuận|Phú Thọ|Phú Yên|Quảng Bình|Quảng Nam|Quảng Ngãi|Quảng Ninh|Quảng Trị|Sóc Trăng|Sơn La|Tây Ninh|Thái Bình|Thái Nguyên|Thanh Hóa|Thừa Thiên Huế|Tiền Giang|TP. Hồ Chí Minh|Trà Vinh|Tuyên Quang|Vĩnh Long|Vĩnh Phúc|Yên Bái".split("|");
+const SCENE_NUMBER_RANGES={houseW:[4,30],houseL:[4,30],roofAngle:[10,45],midFlatPct:[10,70],wallH:[2.6,4.5],ridgePct:[20,80],houseAngle:[0,360],hour:[6,18],edgeMargin:[.1,.6],rackH:[.1,2.5],rackTilt:[10,25],rackSpacing:[.2,3],tumW:[1.5,6],tumL:[2,7],tumH:[1.8,3.5],panelVoc:[1,120],panelVmp:[1,120],mpptMin:[0,1500],mpptMax:[0,1500],newCount:[1,60],targetKwp:[0,100]};
+const surveyClone=value=>JSON.parse(JSON.stringify(value));
+const surveyText=(value,max=2000)=>typeof value==="string"?value.slice(0,max):"";
+const surveyEsc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const surveyNumber=value=>(typeof value==="number"||typeof value==="string"&&value.trim()!=="")&&Number.isFinite(Number(value))?Number(value):null;
+const surveyMoney=value=>(Number.isFinite(value)?value:0).toLocaleString("vi-VN")+" ₫";
+const surveyId=()=>crypto.randomUUID?crypto.randomUUID():"item-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
+function newSurvey(){
+  const now=new Date(),date=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  return {version:1,status:"draft",geometryInputs:{},houseMeasurements:{houseW:null,houseL:null},surveyorName:"",surveyDate:date,roofMaterial:"",roofCondition:"",roofConditionNote:"",technicalApproval:{name:"",date:""},surveyLocation:{province:"",lat:null,lon:null},faces:{},inverterLocation:{place:"",room_note:"",distance_to_meter_m:null},cabinetLocation:{place:"",room_note:"",distance_to_meter_m:null,cabinet_type:""},meterInfo:{phases:"",location_note:"",meter_type:""},batteryLocation:null,surveyNotes:"",surveyPhotos:[],riskFlags:[]};
+}
+function validateImportedScene(source){
+  const bad=message=>({ok:false,message});
+  if(!source||typeof source!=="object"||Array.isArray(source))return bad("LINK_BAD: Dữ liệu không phải thiết kế.");
+  const d={...source},adjustments=[];
+  const normalize=(obj,key,lo,hi,label,integer=false)=>{
+    if(obj[key]===undefined||key==="targetKwp"&&obj[key]===null)return true;
+    const n=surveyNumber(obj[key]);if(n===null)return false;
+    if((key==="houseW"||key==="houseL")&&n<4)return false;
+    const next=integer?Math.round(Math.min(hi,Math.max(lo,n))):Math.min(hi,Math.max(lo,n));
+    if(n!==next)adjustments.push(`${label}: ${n} → ${next} (NUM_RANGE)`);
+    obj[key]=next;return true;
+  };
+  for(const [key,[lo,hi]]of Object.entries(SCENE_NUMBER_RANGES))if(!normalize(d,key,lo,hi,key,key==="newCount"))return bad(((key==="houseW"||key==="houseL")&&surveyNumber(d[key])!==null&&Number(d[key])<4?"ROOF_MIN: Mái dưới 4 m. Đo lại hoặc chuyển xử lý riêng. ":"NUM_FINITE: Nhập lại số hợp lệ. ")+key);
+  for(const key of ["tumX","tumZ","bonNuocX","bonNuocZ"])if(d[key]!=null&&surveyNumber(d[key])===null)return bad("NUM_FINITE: "+key);
+  if((d.mpptMin??150)>(d.mpptMax??850))return bad("MPPT_RANGE: MPPT min phải ≤ max; kiểm tra datasheet.");
+  if(d.strings!==undefined&&(!Array.isArray(d.strings)||d.strings.length>200))return bad("STR_GEOMETRY: Dữ liệu chuỗi quá lớn/không hợp lệ.");
+  d.strings=(d.strings||[]).map(v=>v&&typeof v==="object"?{...v}:null);
+  for(const [i,str]of d.strings.entries()){
+    if(!str||!SURVEY_FACES.includes(str.slopeKey))return bad("STR_GEOMETRY: Mặt mái không hợp lệ; không tự xóa chuỗi.");
+    for(const [key,lo,hi,int]of [["count",1,1000,true],["rot",0,350,true],["cx",-60,60,false],["cy",-60,60,false]])if(!normalize(str,key,lo,hi,`Chuỗi ${i+1} ${key}`,int))return bad("NUM_FINITE: Chuỗi "+(i+1)+" "+key);
+    if(str.disabled!=null&&(!Array.isArray(str.disabled)||str.disabled.some(n=>!Number.isInteger(n)||n<0||n>=(str.count??1))))return bad("STR_GEOMETRY: Chỉ số tấm tắt không hợp lệ; không tự xóa tấm.");
+  }
+  if(d.roofPoly!=null&&!normalizeRoofPoly(d.roofPoly))return bad("STR_GEOMETRY: Đa giác mái không hợp lệ.");
+  return {ok:true,data:d,adjustments};
+}
+function readSurveyExtension(d){
+  if(d.survey==null&&!(Array.isArray(d.externalDevices)&&d.externalDevices.length))return {ok:true,survey:null,externalDevices:null,boqPanel:null};
+  const bad=message=>({ok:false,message:"SURVEY_SCHEMA: "+message});
+  if(!d.survey||typeof d.survey!=="object"||Array.isArray(d.survey)||d.survey.version!==1)return bad("Phiên bản khảo sát không hỗ trợ; không tự bỏ dữ liệu.");
+  const raw=d.survey,clean=newSurvey();
+  // Infinity/NaN may arrive through console/API calls even though JSON cannot encode them.
+  const invalidNumber=value=>typeof value==="number"&&!Number.isFinite(value)||value&&typeof value==="object"&&Object.values(value).some(invalidNumber);
+  if(invalidNumber(raw)||invalidNumber(d.externalDevices)||invalidNumber(d.boqPanel))return bad("NUM_FINITE: thông số khảo sát/thiết bị phải hữu hạn.");
+  if(raw.houseMeasurements!=null){if(typeof raw.houseMeasurements!=="object"||Array.isArray(raw.houseMeasurements))return bad("Số đo nhà không hợp lệ.");for(const key of ["houseW","houseL"])clean.houseMeasurements[key]=raw.houseMeasurements[key]??null;}
+  if(typeof raw.surveyNotes==="string"&&raw.surveyNotes.length>2000)return bad("Ghi chú vượt 2.000 ký tự; không tự cắt nội dung.");
+  if(raw.geometryInputs!=null){
+    if(typeof raw.geometryInputs!=="object"||Array.isArray(raw.geometryInputs)||Object.keys(raw.geometryInputs).some(k=>!Object.hasOwn(SCENE_NUMBER_RANGES,k)))return bad("Số đo đầu vào chờ xử lý không hợp lệ.");
+    clean.geometryInputs=surveyClone(raw.geometryInputs);
+  }
+  // Reject malformed containers before any state mutation. Only recognized keys are admitted.
+  for(const key of ["technicalApproval","surveyLocation","faces","inverterLocation","cabinetLocation","meterInfo"])if(!raw[key]||typeof raw[key]!=="object"||Array.isArray(raw[key]))return bad("Nhóm không hợp lệ: "+key);
+  for(const key of ["surveyorName","surveyDate","roofMaterial","roofCondition","roofConditionNote","surveyNotes"])clean[key]=surveyText(raw[key],key==="surveyNotes"?2000:500);
+  for(const key of ["technicalApproval","surveyLocation","inverterLocation","cabinetLocation","meterInfo"])for(const prop of Object.keys(clean[key]))if(Object.hasOwn(raw[key],prop))clean[key][prop]=raw[key][prop];
+  if(Object.keys(raw.faces).some(k=>!SURVEY_FACES.includes(k)))return bad("Mặt mái không hợp lệ.");
+  for(const [key,face]of Object.entries(raw.faces)){
+    if(!face||typeof face!=="object"||Array.isArray(face))return bad("Số đo mặt mái không hợp lệ.");
+    clean.faces[key]={selected:!!face.selected,hasObstacle:!!face.hasObstacle,slopeW_m:face.slopeW_m??null,slopeL_m:face.slopeL_m??null,slopeAngle_deg:face.slopeAngle_deg??null};
+  }
+  if(raw.batteryLocation!=null){if(typeof raw.batteryLocation!=="object"||Array.isArray(raw.batteryLocation))return bad("Vị trí battery không hợp lệ.");clean.batteryLocation={place:raw.batteryLocation.place??"",room_note:raw.batteryLocation.room_note??"",capacity_kwh:raw.batteryLocation.capacity_kwh??null};}
+  const photos=raw.surveyPhotos??[];
+  if(!Array.isArray(photos)||photos.length>8||photos.some(v=>!v||typeof v.photo_id!=="string"||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v.dataUrl||"")||v.dataUrl.length>230000)||new Set(photos.map(v=>v.photo_id)).size!==photos.length)return bad("Ảnh khảo sát không hợp lệ hoặc vượt giới hạn.");
+  clean.surveyPhotos=photos.map(v=>({photo_id:v.photo_id,face:surveyText(v.face,50),note:surveyText(v.note),taken_at:surveyText(v.taken_at,100),dataUrl:v.dataUrl}));
+  const external=d.externalDevices??[];
+  if(!Array.isArray(external)||external.length>100||external.some(v=>!v||typeof v!=="object"||Array.isArray(v)||typeof v.item_id!=="string"||!v.item_id||v.item_id==="roof-panels"||v.in_model_3d!==false||v.survey_photos!=null&&!Array.isArray(v.survey_photos))||new Set(external.map(v=>v.item_id)).size!==external.length)return bad("ID thiết bị trùng/không hợp lệ; không tự nhân đôi/xóa thiết bị.");
+  const devices=external.map(v=>({item_id:v.item_id,device_name:surveyText(v.device_name,500),catalogue_code:surveyText(v.catalogue_code,200),quantity:v.quantity??null,unit:surveyText(v.unit,50),reference_unit_price:v.reference_unit_price??null,installation_note:surveyText(v.installation_note),outside_reason:surveyText(v.outside_reason,100),outside_note:surveyText(v.outside_note),survey_photos:[...(v.survey_photos||[])],in_model_3d:false,item_kind:surveyText(v.item_kind,50)||"accessory"}));
+  return {ok:true,survey:clean,externalDevices:devices,boqPanel:{reference_unit_price:d.boqPanel?.reference_unit_price??0}};
+}
+function collectSurveyState(){return state.survey?{survey:surveyClone(state.survey),externalDevices:surveyClone(state.externalDevices||[]),boqPanel:surveyClone(state.boqPanel||{reference_unit_price:0})}:{};}
+function getSurveyBoq(){
+  const n=state.strings.reduce((a,v)=>a+placedPanels(v),0),price=surveyNumber(state.boqPanel?.reference_unit_price);
+  const roof={item_id:"roof-panels",device_name:"LONGi LR7-72HGD 620M",catalogue_code:"LR7-72HGD-620M",quantity:n,unit:"tấm",reference_unit_price:price??0,in_model_3d:true,item_kind:"panel",installation_note:"Tấm thực sự bố trí hợp lệ trên mái",outside_reason:"",survey_photos:[]};
+  const items=[roof,...(state.survey?state.externalDevices||[]:[])];
+  const total=fn=>items.filter(fn).reduce((sum,v)=>sum+Math.max(0,surveyNumber(v.quantity)??0)*Math.max(0,surveyNumber(v.reference_unit_price)??0),0),grouped=new Map();
+  for(const item of items){const key=JSON.stringify([item.catalogue_code,item.unit]);if(!grouped.has(key))grouped.set(key,{catalogue_code:item.catalogue_code,unit:item.unit,quantity:0});grouped.get(key).quantity+=surveyNumber(item.quantity)??0;}
+  return {items,grouped:[...grouped.values()],roofTotal:total(v=>v.in_model_3d),outsideTotal:total(v=>!v.in_model_3d),total:total(()=>true),panels:n,kwp:kwOf(n)};
+}
+function validateSurvey(){
+  const errors=[],warnings=[],add=(code,field,message,warn=false)=>(warn?warnings:errors).push({code,field,message});
+  if(!state.survey)return {ok:true,errors,warnings};
+  const v=state.survey;
+  for(const key of ["houseW","houseL"]){const n=surveyNumber(v.houseMeasurements?.[key]);if(n===null)add("MISS_ROOF","survey-houseMeasurements-"+key,"Nhập số đo nhà thực tế, không dùng giá trị mặc định.");else if(n<4)add("ROOF_MIN","survey-houseMeasurements-"+key,"Mái dưới 4 m. Đo lại hoặc chuyển xử lý riêng.");else if(n>30||Math.abs(n-state[key])>1e-8)add("SURVEY_GEOMETRY","survey-houseMeasurements-"+key,`${key}: số đo ${n} m chưa khớp mô hình ${state[key]} m. Giữ số đo để xử lý.`);}
+  if(state.showTumThang){
+    const flat=slopeByKey("bang-giua")||slopeByKey("bang");
+    if(flat){const t=getTumPos(state.houseW,state.houseL,state.tumW,state.tumL);if(Math.abs(t.x-flat.origin.x)+(state.tumW+.3)/2>flat.uLen/2+1e-6||Math.abs(t.z-flat.origin.z)+(state.tumL+.3)/2>flat.vLen/2+1e-6)add("STR_GEOMETRY","tumWRange","Tum khảo sát không nằm trọn trong mặt mái bằng. Giữ kích thước thực; cần kỹ thuật xử lý.");}
+  }
+  for(const [key,value]of Object.entries(v.geometryInputs||{})) add(key==="houseW"||key==="houseL"?"ROOF_MEASUREMENT":"NUM_RANGE",Object.entries(surveyNumericControls).find(([,k])=>k===key)?.[0]||"surveyCheck",`${key}: số nhập ${value} chưa áp dụng vào mô hình; kiểm tra lại trước khi chốt.`);
+  const req=(value,field,message)=>{if(!surveyText(value).trim())add("MISS_SURVEY",field,message);};
+  req(v.surveyorName,"survey-surveyorName","Nhập tên người khảo sát.");
+  const validDate=d=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
+  if(!validDate(v.surveyDate))add("MISS_SURVEY","survey-surveyDate","Nhập ngày khảo sát hợp lệ YYYY-MM-DD.");
+  if(!SURVEY_PROVINCES.includes(v.surveyLocation.province))add("MISS_LOCATION","survey-surveyLocation-province","Chọn tỉnh theo bảng đối chiếu VCC.");
+  for(const [key,lo,hi]of [["lat",-90,90],["lon",-180,180]])if(v.surveyLocation[key]!=null&&v.surveyLocation[key]!==""&&(surveyNumber(v.surveyLocation[key])===null||Number(v.surveyLocation[key])<lo||Number(v.surveyLocation[key])>hi))add("NUM_RANGE","survey-surveyLocation-"+key,"Tọa độ "+key+" ngoài giới hạn.");
+  if(!["ton_kem","ton_lanh","ngoi_dat_nung","ngoi_be_tong","be_tong","khac"].includes(v.roofMaterial))add("MISS_ROOF","survey-roofMaterial","Chọn vật liệu mái thực tế.");
+  if(["cu_can_gia_co","tham_dot"].includes(v.roofCondition)&&(!surveyText(v.technicalApproval.name).trim()||!validDate(v.technicalApproval.date)))add("MISS_ROOF_CONDITION","survey-technicalApproval-name","Mái cần gia cố/xử lý thấm; ghi người và ngày xác nhận kỹ thuật trước khi chốt.");
+  for(const sl of slopes){
+    const face=v.faces[sl.key];if(!face?.selected)continue;
+    for(const [key,expected]of [["slopeW_m",sl.uLen],["slopeL_m",sl.vLen]]){
+      const n=surveyNumber(face[key]),field=`survey-faces-${sl.key}-${key}`;
+      if(n===null)add("MISS_ROOF",field,`${sl.label}: bổ sung đủ rộng và dài đo thực tế.`);
+      else if(n<.5||n>30)add("NUM_RANGE",field,`${sl.label}: số đo mặt mái phải từ 0,5 đến 30 m. Giữ nguyên số đo để xử lý.`);
+      else if(Math.abs(n-expected)>.05)add("SURVEY_GEOMETRY",field,`${sl.label}: số đo ${n} m lệch mô hình ${expected.toFixed(3)} m. Chỉnh hình học nhà/mái; đợt 2 mới ghi đè từng mặt độc lập.`);
+    }
+    if(!isFlatSlope(sl)&&(state.ridgePct!==50||face.slopeAngle_deg!==""&&face.slopeAngle_deg!=null)){
+      const n=surveyNumber(face.slopeAngle_deg),expected=THREE.MathUtils.radToDeg(Math.acos(sl.n.y)),field=`survey-faces-${sl.key}-slopeAngle_deg`;
+      if(n===null||n<10||n>45)add("MISS_ROOF",field,`${sl.label}: nhập góc từng mặt 10–45°.`);
+      else if(Math.abs(n-expected)>1)add("SURVEY_GEOMETRY",field,`${sl.label}: góc đo lệch mô hình ${expected.toFixed(2)}°. Cần kỹ thuật xử lý.`);
+    }
+    if((face.hasObstacle||state.showTumThang||state.showBonNuoc||state.showTuongBao)&&!v.surveyPhotos.some(p=>p.face===sl.key))add("MISS_PHOTO","surveyPhotoFile",`${sl.label}: bổ sung ảnh thấy rõ vật cản, gắn đúng mặt mái.`);
+  }
+  if(!slopes.some(sl=>v.faces[sl.key]?.selected))add("MISS_ROOF","surveyFaces","Chọn ít nhất một mặt mái và nhập số đo.");
+  for(const str of state.strings){
+    if(!v.faces[str.slopeKey]?.selected)add("MISS_ROOF","surveyFaces",`Chuỗi ${str.id}: mặt mái chưa khảo sát.`);
+    if(str.constraintInvalid)add(/^(VOC_HIGH|VMP_LOW|STR_GEOMETRY):/.exec(str.constraintInvalid)?.[1]||"STR_GEOMETRY","surveyCheck",`Chuỗi ${str.id}: ${str.constraintInvalid}.`);
+  }
+  for(const key of ["inverterLocation","cabinetLocation"]){const loc=v[key],f="survey-"+key;if(!Object.hasOwn(SURVEY_PLACES,loc.place)||!surveyText(loc.room_note).trim())add("MISS_LOCATION",f+"-room_note","Đánh dấu khu vực và phòng/tầng của "+(key==="inverterLocation"?"inverter.":"tủ điện."));if(surveyNumber(loc.distance_to_meter_m)===null||Number(loc.distance_to_meter_m)<0)add("NUM_RANGE",f+"-distance_to_meter_m","Nhập khoảng cách đến đồng hồ (m), không âm.");}
+  if(![1,3,"1","3"].includes(v.meterInfo.phases)||!["co","dien_tu"].includes(v.meterInfo.meter_type)||!surveyText(v.meterInfo.location_note).trim())add("MISS_LOCATION","survey-meterInfo-location_note","Bổ sung số pha, loại và vị trí đồng hồ.");
+  if(v.batteryLocation&&(!Object.hasOwn(SURVEY_PLACES,v.batteryLocation.place)||!surveyText(v.batteryLocation.room_note).trim()||!(surveyNumber(v.batteryLocation.capacity_kwh)>0)))add("MISS_LOCATION","survey-batteryLocation-room_note","Pin lưu trữ: ghi vị trí và dung lượng kWh > 0; không cộng vào kWp.");
+  if((surveyNumber(state.boqPanel?.reference_unit_price)??-1)<0)add("NUM_RANGE","surveyPanelPrice","Đơn giá tấm pin không âm.");
+  const ids=new Set();
+  for(const [i,item]of(state.externalDevices||[]).entries()){
+    const f="surveyDevice-"+i+"-device_name";
+    if(!item.item_id||ids.has(item.item_id)||item.item_id==="roof-panels")add("BOQ_ID",f,"ID thiết bị bị trùng.");ids.add(item.item_id);
+    if(!surveyText(item.device_name).trim()||!surveyText(item.catalogue_code).trim()||!surveyText(item.unit).trim()||!surveyText(item.installation_note).trim()||!SURVEY_REASONS.includes(item.outside_reason))add("MISS_DEVICE",f,`Thiết bị ${i+1}: bổ sung tên, mã catalogue, đơn vị, vị trí và lý do ngoài mô hình.`);
+    if(!(surveyNumber(item.quantity)>0)||(surveyNumber(item.reference_unit_price)??-1)<0||!Number.isFinite(Number(item.quantity)*Number(item.reference_unit_price)))add("NUM_RANGE",f,`Thiết bị ${i+1}: số lượng > 0, đơn giá không âm, thành tiền hữu hạn.`);
+    if(item.in_model_3d!==false)add("BOQ_MODEL",f,"Chưa có model phù hợp; không đánh dấu thiết bị có trong 3D.");
+    if(item.item_kind==="panel"||item.catalogue_code==="LR7-72HGD-620M")add("PANEL_RECONCILE",f,"Tấm pin ngoài mô hình: giữ nhu cầu trong nháp; phải bố trí đủ trên mái trước khi chốt/xuất.");
+    if(item.item_kind==="battery"&&!v.batteryLocation)add("MISS_LOCATION","surveyHasBattery","Khai báo vị trí và dung lượng pin lưu trữ.");
+    if((item.survey_photos||[]).some(id=>!v.surveyPhotos.some(p=>p.photo_id===id)))add("MISS_PHOTO",f,"Ảnh tham chiếu thiết bị không tồn tại.");
+  }
+  if(!Number.isFinite(getSurveyBoq().total))add("NUM_RANGE","surveyBoqTotals","Tổng tiền quá lớn; kiểm tra số lượng và đơn giá.");
+  if(state.mpptMin>state.mpptMax)add("MPPT_RANGE","mpptMinInput","MPPT min phải ≤ MPPT max.");
+  const n=state.strings.reduce((a,str)=>a+placedPanels(str),0);
+  if(!n)add("ROOF_FIT","surveyCheck","Chưa có tấm bố trí hợp lệ; cần bố trí và kiểm điện trước khi chốt.");
+  const north=state.strings.some(str=>{const sl=slopeByKey(str.slopeKey);if(!sl||isFlatRack(sl)||isFlatSlope(sl))return false;const normal=sl.n.clone().applyAxisAngle(new THREE.Vector3(0,1,0),THREE.MathUtils.degToRad(state.houseAngle));const az=(THREE.MathUtils.radToDeg(Math.atan2(normal.x,-normal.z))+360)%360;return az<45||az>315;});
+  if(north&&(state.targetKwp||0)>kwOf(n))add("NORTH_TARGET","surveyCheck","Mái hướng Bắc và công suất hợp lệ chưa đạt mục tiêu. Kiểm tra và tư vấn lại.",true);
+  if(calcShadingLossPct()>50)add("SHADE_HIGH","surveyCheck","Che bóng đông chí trên 50%. Xác minh ảnh và tư vấn lại; không phải tổn thất trung bình năm.",true);
+  return {ok:!errors.length,errors,warnings};
+}
+
+function setSurveyStorage(message){if($("surveyStorage")&&state.survey)$("surveyStorage").textContent=message;}
+function surveyField(path,label,type="text",options=null){
+  const id="survey-"+path.replaceAll(".","-"),attr=`id="${id}" data-survey-path="${path}" aria-describedby="${id}-error"`;
+  const control=options?`<select ${attr}><option value="">Chọn…</option>${Object.entries(options).map(([v,t])=>`<option value="${surveyEsc(v)}">${surveyEsc(t)}</option>`).join("")}</select>`:type==="textarea"?`<textarea ${attr} rows="3" maxlength="2000"></textarea>`:`<input ${attr} type="${type}" ${type==="number"?'step="any" inputmode="decimal"':''} ${type==="text"?'maxlength="500"':''}>`;
+  return `<div><label for="${id}">${label}</label>${control}<p class="survey-error" id="${id}-error"></p></div>`;
+}
+function initSurveyUI(){
+  const f=surveyField;
+  $("surveyBody").innerHTML=`
+    <nav class="survey-steps" aria-label="Các bước khảo sát">${["Nhà & mái","Từng mặt mái","Thiết bị điện","BoQ ngoài 3D","Kiểm tra"].map((t,i)=>`<button type="button" data-survey-step="${i}">${i+1}. ${t}</button>`).join("")}</nav>
+    <div id="surveyErrors" tabindex="-1" role="alert" hidden></div>
+    <section data-survey-page="0" aria-label="Nhà và mái">
+      <div class="survey-grid">${f("houseMeasurements.houseW","Rộng nhà đo thực tế (m) *","number")}${f("houseMeasurements.houseL","Dài nhà đo thực tế (m) *","number")}</div>
+      <div class="survey-grid">${f("surveyorName","Người khảo sát *")}${f("surveyDate","Ngày khảo sát *","date")}</div>
+      ${f("surveyLocation.province","Tỉnh đối chiếu bảng sản lượng VCC *","text",Object.fromEntries(SURVEY_PROVINCES.map(n=>[n,n])))}
+      <p class="survey-help">Tên tỉnh theo bảng VCC 63 tỉnh cũ để tương thích sản lượng; chưa thay engine sản lượng.</p>
+      <div class="survey-grid">${f("surveyLocation.lat","Vĩ độ (°)","number")}${f("surveyLocation.lon","Kinh độ (°)","number")}</div>
+      <button type="button" class="frame-action" id="surveyGPS">Lấy tọa độ tại hiện trường</button>
+      ${f("roofMaterial","Vật liệu mái *","text",{ton_kem:"Tôn kẽm",ton_lanh:"Tôn lạnh",ngoi_dat_nung:"Ngói đất nung",ngoi_be_tong:"Ngói bê tông",be_tong:"Bê tông",khac:"Khác"})}
+      ${f("roofCondition","Tình trạng mái","text",{moi:"Mới",cu_tot:"Cũ, còn tốt",cu_can_gia_co:"Cũ, cần gia cố",tham_dot:"Thấm/dột"})}
+      ${f("roofConditionNote","Ghi chú tình trạng mái")}
+      <div class="survey-grid">${f("technicalApproval.name","Người xác nhận kỹ thuật")}${f("technicalApproval.date","Ngày xác nhận","date")}</div>
+      <p class="survey-help">Nhập kích thước nhà, loại mái và góc mái ở các ô mô phỏng bên dưới; không dùng mặc định thay số đo.</p>
+    </section>
+    <section data-survey-page="1" aria-label="Từng mặt mái" hidden>
+      <p class="survey-help">Chọn mặt cần lắp. Rộng = dọc đỉnh/mép mái; dài = dọc dốc. Nhập số đo thực tế, không chép số gợi ý mô hình. Sai khác sẽ chặn chốt để kỹ thuật xử lý.</p>
+      <div id="surveyFaces" tabindex="-1"></div>
+      <label for="surveyPhotoFace">Gắn ảnh hiện trường vào mặt mái</label><select id="surveyPhotoFace"></select>
+      <label for="surveyPhotoFile">Chụp/chọn ảnh vật cản (tối đa 8 ảnh/dự án)</label><input id="surveyPhotoFile" type="file" accept="image/*" capture="environment" aria-describedby="surveyPhotoFile-error"><p class="survey-error" id="surveyPhotoFile-error"></p>
+      <div id="surveyPhotosList"></div><p class="survey-help">Ảnh được nén và lưu cùng dự án; khác ảnh render 3D. Dùng file dự án nếu vượt giới hạn link.</p>
+    </section>
+    <section data-survey-page="2" aria-label="Thiết bị điện" hidden>
+      ${["inverterLocation","cabinetLocation"].map((k,i)=>`<div class="survey-card"><h3>${i?"Tủ điện tổng":"Inverter"} *</h3>${f(k+".place","Khu vực","text",SURVEY_PLACES)}${f(k+".room_note","Vị trí (phòng/tầng) *")}${f(k+".distance_to_meter_m","Khoảng cách đến đồng hồ (m) *","number")}${i?f(k+".cabinet_type","Mã/loại tủ"):""}</div>`).join("")}
+      <div class="survey-card"><h3>Đồng hồ *</h3>${f("meterInfo.phases","Số pha *","text",{1:"1 pha",3:"3 pha"})}${f("meterInfo.meter_type","Loại đồng hồ *","text",{co:"Cơ",dien_tu:"Điện tử"})}${f("meterInfo.location_note","Vị trí đồng hồ *")}</div>
+      <label><input type="checkbox" id="surveyHasBattery"> Có pin lưu trữ</label><div id="surveyBatteryFields" hidden>${f("batteryLocation.place","Khu vực pin lưu trữ","text",SURVEY_PLACES)}${f("batteryLocation.room_note","Vị trí pin lưu trữ")}${f("batteryLocation.capacity_kwh","Dung lượng pin lưu trữ (kWh)","number")}</div>
+      <p class="survey-help">MPPT/Voc/Vmp theo datasheet nhập ở mục Kiểm điện bên dưới. kWh lưu trữ không cộng vào kWp.</p>
+    </section>
+    <section data-survey-page="3" aria-label="BoQ ngoài mô hình" hidden>
+      <h3 style="font-size:14px">Trên mái — có trong 3D</h3><label for="surveyPanelPrice">Đơn giá tham chiếu tấm LONGi 620 W (₫/tấm)</label><input id="surveyPanelPrice" type="number" min="0" step="any" inputmode="decimal" aria-describedby="surveyPanelPrice-error"><p class="survey-error" id="surveyPanelPrice-error"></p><div id="surveyRoofBoq" class="survey-table-wrap"></div>
+      <h3 style="font-size:14px">Ngoài mô hình 3D</h3><p class="survey-help">${SURVEY_OUTSIDE_LABEL}. Giá trước thuế/chiết khấu; VCC quyết định giá và áp dụng thuế/chiết khấu chung. Payload đã có BoQ bổ sung; bản VCC đang dùng cần cập nhật tiếp nhận và đối soát, chưa xác minh báo giá thật.</p>
+      <div id="surveyExternalBoq" class="survey-table-wrap"></div><div id="surveyDevices"></div><button type="button" class="frame-action" id="surveyAddDevice">Thêm thiết bị ngoài mô hình</button><p id="surveyBoqTotals" class="survey-help" role="status" aria-live="polite"></p>
+    </section>
+    <section data-survey-page="4" aria-label="Kiểm tra khảo sát" hidden>
+      ${f("surveyNotes","Ghi chú khảo sát (tối đa 2.000 ký tự)","textarea")}
+      <p class="survey-help">Giàn mái bằng có khung luôn hướng Nam thế giới. Sản lượng ước tính trước che bóng; VCC là nguồn sản lượng chính thức.</p>
+      <button type="button" class="frame-action" id="surveyCheck">Kiểm tra & xác nhận khảo sát</button><p id="surveyValidationStatus" role="status" aria-live="polite" class="survey-help"></p>
+    </section>
+    <div class="survey-actions"><button type="button" class="frame-action" id="surveyPrev">Trước</button><button type="button" class="frame-action" id="surveyNext">Tiếp</button></div>
+    <div class="survey-actions"><button type="button" class="frame-action" id="surveyDownload">Tải file dự án / nháp</button><button type="button" class="frame-action" id="surveyImport">Mở file dự án</button><input id="surveyImportFile" type="file" accept=".json,application/json" hidden></div>
+    <p class="survey-help">Lưu nháp thiếu dữ liệu để sửa tiếp; khóa chốt/xuất/gửi báo giá khi còn lỗi. Không nhập tên/địa chỉ khách vào ghi chú hoặc ảnh sẽ chia sẻ công khai.</p>`;
+  surveyReady=true;
+}
+function surveyPath(object,path,value,write=false){
+  const parts=path.split(".");let node=object;
+  for(const part of parts.slice(0,-1)){if(!node||typeof node!=="object")return null;node=node[part];}
+  if(!node)return null;if(write)node[parts.at(-1)]=value;return node[parts.at(-1)];
+}
+function renderSurvey(){
+  if(!surveyReady)return;
+  const active=!!state.survey,v=state.survey;
+  $("surveyBody").hidden=!active;$("surveyStart").hidden=active;$("app").classList.toggle("survey-active",active);
+  if(active&&innerWidth<=760&&!$("houseDirOverlay").classList.contains("collapsed")){$("houseDirOverlay").classList.add("collapsed");$("overlayToggleBtn").textContent="▸";}
+  if($("onboardingGuide"))$("onboardingGuide").hidden=active;
+  if(!active){surveyFaceSignature="";$("surveyStorage").textContent="";return;}
+  document.querySelectorAll("[data-survey-path]").forEach(el=>{if(document.activeElement!==el)el.value=surveyPath(v,el.dataset.surveyPath)??"";});
+  $("surveyHasBattery").checked=!!v.batteryLocation;$("surveyBatteryFields").hidden=!v.batteryLocation;
+  if(document.activeElement!==$("surveyPanelPrice"))$("surveyPanelPrice").value=state.boqPanel?.reference_unit_price??0;
+  const sig=JSON.stringify(slopes.map(sl=>[sl.key,sl.uLen,sl.vLen,sl.n.y]));
+  if(sig!==surveyFaceSignature){
+    surveyFaceSignature=sig;
+    $("surveyFaces").innerHTML=slopes.map(sl=>`<div class="survey-card"><label><input type="checkbox" data-face-select="${sl.key}"> ${surveyEsc(sl.label)} — khảo sát mặt này</label><p class="survey-help">Mô hình tham chiếu: ${sl.uLen.toFixed(3)} × ${sl.vLen.toFixed(3)} m · ${THREE.MathUtils.radToDeg(Math.acos(sl.n.y)).toFixed(2)}°</p><div class="survey-grid">${surveyField(`faces.${sl.key}.slopeW_m`,"Rộng đo thực tế (m) *","number")}${surveyField(`faces.${sl.key}.slopeL_m`,"Dài đo thực tế (m) *","number")}</div>${!isFlatSlope(sl)?surveyField(`faces.${sl.key}.slopeAngle_deg`,"Góc đo từng mặt (°)","number"):""}<label><input type="checkbox" data-face-obstacle="${sl.key}"> Có vật cản/che bóng</label></div>`).join("");
+    $("surveyPhotoFace").innerHTML=slopes.map(sl=>`<option value="${sl.key}">${surveyEsc(sl.label)}</option>`).join("")+'<option value="thiet_bi">Thiết bị điện</option><option value="tong_the">Tổng thể</option>';
+  }
+  document.querySelectorAll("[data-face-select]").forEach(el=>el.checked=!!v.faces[el.dataset.faceSelect]?.selected);
+  document.querySelectorAll("[data-face-obstacle]").forEach(el=>el.checked=!!v.faces[el.dataset.faceObstacle]?.hasObstacle);
+  document.querySelectorAll("#surveyFaces [data-survey-path]").forEach(el=>{if(document.activeElement!==el)el.value=surveyPath(v,el.dataset.surveyPath)??"";});
+  document.querySelectorAll("[data-survey-page]").forEach(el=>el.hidden=Number(el.dataset.surveyPage)!==surveyStep);
+  document.querySelectorAll("[data-survey-step]").forEach(el=>{if(Number(el.dataset.surveyStep)===surveyStep)el.setAttribute("aria-current","step");else el.removeAttribute("aria-current");});
+  $("surveyPrev").disabled=surveyStep===0;$("surveyNext").disabled=surveyStep===4;
+  for(const [key,value]of Object.entries(v.geometryInputs||{})){const id=Object.entries(surveyNumericControls).find(([,k])=>k===key)?.[0];if(id&&document.activeElement!==$(id))$(id).value=value;}
+  renderSurveyBoq();renderSurveyErrors(false);
+}
+function renderSurveyDevices(){
+  $("surveyDevices").innerHTML=(state.externalDevices||[]).map((item,i)=>{
+    const field=(key,label,type="text",options=null)=>{
+      const id=`surveyDevice-${i}-${key}`,attr=`id="${id}" data-device-index="${i}" data-device-key="${key}" aria-describedby="${id}-error"`;
+      return `<div><label for="${id}">${label}</label>${options?`<select ${attr}>${Object.entries(options).map(([v,t])=>`<option value="${surveyEsc(v)}" ${item[key]===v?'selected':''}>${surveyEsc(t)}</option>`).join("")}</select>`:`<input ${attr} type="${type}" ${type==="number"?'step="any" inputmode="decimal"':'maxlength="500"'} value="${surveyEsc(item[key])}">`}<p id="${id}-error" class="survey-error"></p></div>`;
+    };
+    return `<div class="survey-card"><h3>Thiết bị ${i+1} · ${SURVEY_OUTSIDE_LABEL}</h3>${field("item_kind","Loại thiết bị","text",{accessory:"Phụ trợ",inverter:"Inverter",cabinet:"Tủ điện",battery:"Pin lưu trữ",panel:"Tấm pin chưa đủ chỗ (khóa chốt)"})}${field("device_name","Tên thiết bị *")}${field("catalogue_code","Mã catalogue *")}<div class="survey-grid">${field("quantity","Số lượng *","number")}${field("unit","Đơn vị *")}</div>${field("reference_unit_price","Đơn giá tham chiếu (₫)","number")}${field("installation_note","Vị trí lắp / ghi chú *")}${field("outside_reason","Lý do ngoài mô hình *","text",Object.fromEntries([["","Chọn…"],...SURVEY_REASONS.map(t=>[t,t])]))}${field("outside_note","Diễn giải thêm")}<label for="surveyDevice-${i}-photos">Ảnh khảo sát (giữ Ctrl để chọn nhiều)</label><select multiple id="surveyDevice-${i}-photos" data-device-photos="${i}">${state.survey.surveyPhotos.map(p=>`<option value="${surveyEsc(p.photo_id)}" ${(item.survey_photos||[]).includes(p.photo_id)?'selected':''}>${surveyEsc(p.face)} · ${surveyEsc(p.note)}</option>`).join("")}</select><button type="button" class="frame-action" data-device-remove="${i}">Xóa thiết bị ${i+1}</button><p class="survey-help">Chưa có model phù hợp; giữ thiết bị tại vị trí khai báo, không chuyển lên mái.</p></div>`;
+  }).join("");
+}
+function surveyBoqTable(items,print=false){return `<table class="survey-table"><thead><tr><th scope="col">Thiết bị / mã</th><th scope="col">SL · ĐVT</th><th scope="col">Thành tiền tham chiếu</th></tr></thead><tbody>${items.map(v=>`<tr><td>${surveyEsc(v.device_name)}<br>${surveyEsc(v.catalogue_code)}${print&&!v.in_model_3d?`<br>${surveyEsc(v.outside_reason)}<br>${surveyEsc(v.installation_note)}`:""}</td><td>${surveyEsc(v.quantity)} ${surveyEsc(v.unit)}</td><td>${surveyMoney((surveyNumber(v.quantity)??0)*(surveyNumber(v.reference_unit_price)??0))}</td></tr>`).join("")||'<tr><td colspan="3">Chưa có hạng mục</td></tr>'}</tbody></table>`;}
+function renderSurveyBoq(){if(!state.survey)return;const b=getSurveyBoq();$("surveyRoofBoq").innerHTML=surveyBoqTable(b.items.filter(v=>v.in_model_3d));$("surveyExternalBoq").innerHTML=surveyBoqTable(b.items.filter(v=>!v.in_model_3d),true);$("surveyBoqTotals").textContent=`Trên mái: ${surveyMoney(b.roofTotal)} · Ngoài mô hình: ${surveyMoney(b.outsideTotal)} · Tổng tham chiếu: ${surveyMoney(b.total)}. Công suất ${fmtKw(b.kwp)} kWp chỉ từ ${b.panels} tấm trên mái.`;}
+function renderSurveyErrors(focus){
+  if(!state.survey||!surveyReady)return;
+  const result=validateSurvey();
+  document.querySelectorAll("#surveyField [aria-invalid=true]").forEach(el=>el.removeAttribute("aria-invalid"));
+  document.querySelectorAll("#surveyField .survey-error").forEach(el=>el.textContent="");
+  for(const e of result.errors){const el=$(e.field),msg=$(e.field+"-error");if(el)el.setAttribute("aria-invalid","true");if(msg)msg.textContent=`${e.code}: ${e.message}`;}
+  const box=$("surveyErrors");if(focus)box.dataset.reviewed="1";box.hidden=(!focus&&box.dataset.reviewed!=="1")||(!result.errors.length&&!result.warnings.length);
+  box.innerHTML=`<b>${result.errors.length?`${result.errors.length} lỗi cần xử lý`:"Không có lỗi chặn"}</b><ul>${[...result.errors,...result.warnings].map(e=>`<li><a href="#${surveyEsc(e.field)}" data-survey-error-link="${surveyEsc(e.field)}">${surveyEsc(e.code+": "+e.message)}</a></li>`).join("")}</ul>`;
+  $("surveyValidationStatus").textContent=result.ok?(state.survey.status==="ready"?"Đã xác nhận khảo sát; xuất/gửi sẽ kiểm tra lại.":"Đủ dữ liệu kiểm tra. Bấm xác nhận trước khi bàn giao."):"Nháp chưa hoàn tất — giữ dữ liệu để sửa; chưa chốt/xuất/gửi báo giá.";
+  if(focus){$("surveyField").open=true;$("app").classList.add("panel-open");box.focus();}return result;
+}
+function ensureSurveyValid(){if(!state.survey)return true;rebuildStringGroups();if(surveyLoadingPhoto){notify("Đang xử lý ảnh khảo sát, chờ lưu ảnh xong.","warn");return false;}const result=renderSurveyErrors(true);if(!result.ok){notify("Khảo sát còn lỗi. Bổ sung dữ liệu; bản nháp vẫn được giữ.","warn");return false;}state.survey.riskFlags=result.warnings;if(result.warnings.length)notify(result.warnings.map(v=>v.code+": "+v.message).join(" · "),"warn");return true;}
+function surveyChanged(){if(!state.survey)return;state.survey.status="draft";renderSurvey();scheduleHistory();}
+
+function surveyPayload(){
+  if(!state.survey)return {};
+  const v=state.survey,check=validateSurvey();
+  return {survey:surveyClone(v),surveyValid:check.ok,surveyWarnings:check.warnings,surveyErrors:check.errors,surveyorName:v.surveyorName,surveyDate:v.surveyDate,surveyLocation:surveyClone(v.surveyLocation),roofMaterial:v.roofMaterial,roofCondition:v.roofCondition,surveyPhotos:surveyClone(v.surveyPhotos),externalDevices:surveyClone(state.externalDevices||[]),deviceLocations:{inverterLocation:surveyClone(v.inverterLocation),cabinetLocation:surveyClone(v.cabinetLocation),meterInfo:surveyClone(v.meterInfo),batteryLocation:surveyClone(v.batteryLocation)},boq:surveyClone(getSurveyBoq())};
+}
+function appendSurveyCSV(push){
+  if(!state.survey)return;
+  const writeRow=push;
+  push=row=>writeRow(row.map(value=>typeof value==="string"&&/^[=+@\t\r-]/.test(value)?"'"+value:value));
+  const v=state.survey,b=getSurveyBoq();
+  push([]);push(["KHẢO SÁT HIỆN TRƯỜNG",v.surveyorName,v.surveyDate,v.surveyLocation.province]);push(["Ghi chú khảo sát",v.surveyNotes]);
+  for(const [key,loc]of Object.entries({inverter:v.inverterLocation,cabinet:v.cabinetLocation,meter:v.meterInfo,battery:v.batteryLocation}))if(loc)push(["Vị trí "+key,JSON.stringify(loc)]);
+  for(const sl of slopes)if(v.faces[sl.key]?.selected)push(["Số đo "+sl.label,JSON.stringify(v.faces[sl.key])]);
+  push([]);push(["BOQ THIẾT BỊ — GIÁ THAM CHIẾU TRƯỚC THUẾ/CHIẾT KHẤU"]);
+  push(["item_id","device_name","catalogue_code","quantity","unit","reference_unit_price","line_total","in_model_3d","outside_reason","installation_note","survey_photos"]);
+  for(const i of b.items)push([i.item_id,i.device_name,i.catalogue_code,i.quantity,i.unit,i.reference_unit_price,Number(i.quantity)*Number(i.reference_unit_price),i.in_model_3d?"yes":"no",i.outside_reason,i.installation_note,(i.survey_photos||[]).join(";")]);
+  push([SURVEY_OUTSIDE_LABEL]);push(["Tổng trên mái",b.roofTotal]);push(["Tổng ngoài mô hình",b.outsideTotal]);push(["Tổng tham chiếu",b.total]);
+  push(["Ảnh hiện trường",v.surveyPhotos.length,"Ảnh nhúng giữ trong file dự án; CSV liệt kê ID ảnh"]);
+  for(const p of v.surveyPhotos)push([p.photo_id,p.face,p.note,p.taken_at]);
+}
+function renderSurveyPrint(){
+  const el=$("pSurveyReport");el.hidden=!state.survey;if(!state.survey){el.textContent="";return;}
+  const v=state.survey,b=getSurveyBoq();
+  el.innerHTML=`<h3>Khảo sát hiện trường</h3><p>${surveyEsc(v.surveyorName)} · ${surveyEsc(v.surveyDate)} · ${surveyEsc(v.surveyLocation.province)}</p><p>${surveyEsc(v.surveyNotes)}</p>${Object.entries({Inverter:v.inverterLocation,"Tủ điện":v.cabinetLocation,"Đồng hồ":v.meterInfo,"Pin lưu trữ":v.batteryLocation}).filter(([,loc])=>loc).map(([k,loc])=>`<p><b>${k}:</b> ${surveyEsc(SURVEY_PLACES[loc.place]||"")} · ${surveyEsc(loc.room_note||loc.location_note)}${loc.capacity_kwh?` · ${surveyEsc(loc.capacity_kwh)} kWh`:""}</p>`).join("")}<h3>Trên mái — có trong 3D</h3>${surveyBoqTable(b.items.filter(i=>i.in_model_3d),true)}<p>Tổng trên mái: ${surveyMoney(b.roofTotal)}</p><h3>Ngoài mô hình 3D</h3><p>${SURVEY_OUTSIDE_LABEL}</p>${surveyBoqTable(b.items.filter(i=>!i.in_model_3d),true)}<p>Tổng ngoài mô hình: ${surveyMoney(b.outsideTotal)} · Tổng tham chiếu: <b>${surveyMoney(b.total)}</b></p><p>Giá trước thuế/chiết khấu; VCC tính giá chính thức. Không cộng inverter/battery vào kWp.</p>${v.surveyPhotos.map(p=>`<figure style="display:inline-block;vertical-align:top;width:44%;margin:8px"><img alt="Ảnh khảo sát ${surveyEsc(p.face)}" src="${p.dataUrl}" style="width:100%;max-height:180px;object-fit:contain"><figcaption>${surveyEsc(p.face)} · ${surveyEsc(p.note)}</figcaption></figure>`).join("")}`;
+}
+function renderSurveyPhotos(){if(!state.survey)return;$("surveyPhotosList").innerHTML=state.survey.surveyPhotos.map((p,i)=>`<div class="survey-card"><img src="${p.dataUrl}" alt="Ảnh khảo sát ${surveyEsc(p.face)}"><p class="survey-help">${surveyEsc(p.face)} · ${surveyEsc(p.note)}</p><button type="button" class="frame-action" data-photo-remove="${i}">Xóa ảnh ${i+1}</button></div>`).join("");}
+async function addSurveyPhoto(file){
+  if(!file||!state.survey)return;
+  if(!file.type.startsWith("image/")||file.size>20000000||state.survey.surveyPhotos.length>=8){notify("Chỉ nhận ảnh ≤ 20 MB; tối đa 8 ảnh/dự án.","warn");return;}
+  const owner=state.survey,face=$("surveyPhotoFace").value;surveyLoadingPhoto=true;
+  try{
+    const img=await createImageBitmap(file),scale=Math.min(1,1200/Math.max(img.width,img.height)),c=document.createElement("canvas");
+    c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+    let dataUrl=c.toDataURL("image/jpeg",.65);
+    if(dataUrl.length>230000){c.width=Math.max(1,Math.round(c.width*.6));c.height=Math.max(1,Math.round(c.height*.6));c.getContext("2d").drawImage(img,0,0,c.width,c.height);dataUrl=c.toDataURL("image/jpeg",.5);}img.close();
+    if(dataUrl.length>230000)throw new Error("Ảnh còn quá lớn sau nén; chọn ảnh nhỏ hơn.");
+    if(state.survey!==owner)return;
+    owner.surveyPhotos.push({photo_id:surveyId(),face,note:"Ảnh khảo sát",taken_at:new Date().toISOString(),dataUrl});
+    renderSurveyPhotos();renderSurveyDevices();surveyChanged();saveAuto();
+  }catch(error){notify("Không lưu được ảnh: "+error.message,"warn");}finally{surveyLoadingPhoto=false;$("surveyPhotoFile").value="";}
+}
+initSurveyUI();
+$("surveyStart").onclick=()=>{state.survey=newSurvey();state.externalDevices=[];state.boqPanel={reference_unit_price:0};surveyStep=0;$("surveyErrors").dataset.reviewed="";renderSurveyDevices();renderSurveyPhotos();refreshAll();saveAuto();};
+$("surveyBody").addEventListener("input",e=>{
+  if(!state.survey)return;const el=e.target;
+  if(el.dataset.surveyPath){
+    const path=el.dataset.surveyPath;
+    if(path.startsWith("faces.")){const key=path.split(".")[1];state.survey.faces[key]||={selected:false,hasObstacle:false,slopeW_m:null,slopeL_m:null,slopeAngle_deg:null};}
+    surveyPath(state.survey,path,el.type==="number"?(surveyNumber(el.value)??el.value):el.value,true);
+    if(path==="roofCondition")state.survey.technicalApproval={name:"",date:""};surveyChanged();
+  }else if(el.dataset.deviceIndex!==undefined){const item=state.externalDevices[Number(el.dataset.deviceIndex)];if(item){item[el.dataset.deviceKey]=el.type==="number"?(surveyNumber(el.value)??el.value):el.value;surveyChanged();}}
+  else if(el.id==="surveyPanelPrice"){state.boqPanel.reference_unit_price=surveyNumber(el.value)??el.value;surveyChanged();}
+});
+$("surveyBody").addEventListener("change",e=>{
+  const el=e.target;if(!state.survey)return;
+  if(el.dataset.surveyPath?.startsWith("houseMeasurements.")){
+    const key=el.dataset.surveyPath.split(".")[1],n=surveyNumber(el.value);
+    if(n!==null&&n>=4&&n<=30){$(key).value=el.value;$(key).dispatchEvent(new Event("change",{bubbles:true}));}
+    else {renderSurvey();scheduleHistory();saveAuto();}
+    return;
+  }
+  if(el.dataset.faceSelect||el.dataset.faceObstacle){const key=el.dataset.faceSelect||el.dataset.faceObstacle;state.survey.faces[key]||={selected:false,hasObstacle:false,slopeW_m:null,slopeL_m:null,slopeAngle_deg:null};state.survey.faces[key][el.dataset.faceSelect?"selected":"hasObstacle"]=el.checked;surveyChanged();}
+  else if(el.id==="surveyHasBattery"){
+    if(!el.checked&&state.survey.batteryLocation&&!confirm("Xóa thông tin vị trí/dung lượng battery? Dòng BoQ vẫn được giữ để xử lý.")){el.checked=true;return;}
+    state.survey.batteryLocation=el.checked?{place:"",room_note:"",capacity_kwh:null}:null;surveyChanged();
+  }else if(el.dataset.devicePhotos!==undefined){state.externalDevices[Number(el.dataset.devicePhotos)].survey_photos=[...el.selectedOptions].map(o=>o.value);surveyChanged();}
+  else if(el.id==="surveyPhotoFile")addSurveyPhoto(el.files[0]);
+});
+$("surveyBody").addEventListener("click",e=>{
+  const btn=e.target.closest("button,a");if(!btn||!state.survey)return;
+  if(btn.dataset.surveyStep!==undefined){surveyStep=Number(btn.dataset.surveyStep);renderSurvey();}
+  if(btn.dataset.deviceRemove!==undefined&&confirm("Xóa hạng mục này khỏi BoQ?")){state.externalDevices.splice(Number(btn.dataset.deviceRemove),1);renderSurveyDevices();surveyChanged();}
+  if(btn.dataset.photoRemove!==undefined&&confirm("Xóa ảnh và gỡ liên kết ảnh khỏi thiết bị?")){const[photo]=state.survey.surveyPhotos.splice(Number(btn.dataset.photoRemove),1);for(const item of state.externalDevices)item.survey_photos=(item.survey_photos||[]).filter(id=>id!==photo.photo_id);renderSurveyPhotos();renderSurveyDevices();surveyChanged();}
+  if(btn.dataset.surveyErrorLink){e.preventDefault();const field=$(btn.dataset.surveyErrorLink),page=field?.closest("[data-survey-page]");if(page){surveyStep=Number(page.dataset.surveyPage);renderSurvey();}field?.focus();field?.scrollIntoView({block:"center"});}
+});
+$("surveyPrev").onclick=()=>{surveyStep=Math.max(0,surveyStep-1);renderSurvey();};
+$("surveyNext").onclick=()=>{
+  const missing=validateSurvey().errors.some(e=>Number($(e.field)?.closest("[data-survey-page]")?.dataset.surveyPage)===surveyStep);
+  if(missing){renderSurveyErrors(true);return;}
+  surveyStep=Math.min(4,surveyStep+1);renderSurvey();
+};
+$("surveyAddDevice").onclick=()=>{
+  if(state.externalDevices.length>=100){notify("Tối đa 100 thiết bị/dự án.","warn");return;}
+  state.externalDevices.push({item_id:surveyId(),device_name:"",catalogue_code:"",quantity:1,unit:"cái",reference_unit_price:0,installation_note:"",outside_reason:"",outside_note:"",survey_photos:[],in_model_3d:false,item_kind:"accessory"});renderSurveyDevices();surveyChanged();
+};
+$("surveyCheck").onclick=()=>{
+  if(!ensureSurveyValid())return;const result=validateSurvey();if(result.warnings.length&&!confirm(result.warnings.map(v=>v.message).join("\n")+"\nĐã tư vấn khách và xác nhận tiếp tục?"))return;
+  state.survey.status="ready";state.survey.riskFlags=result.warnings;saveAuto();recordHistory();renderSurvey();
+};
+$("surveyGPS").onclick=()=>{
+  if(!navigator.geolocation){notify("Không hỗ trợ GPS. Nhập tọa độ thủ công.","warn");return;}
+  const owner=state.survey;navigator.geolocation.getCurrentPosition(pos=>{if(state.survey!==owner)return;owner.surveyLocation.lat=pos.coords.latitude;owner.surveyLocation.lon=pos.coords.longitude;surveyChanged();saveAuto();},()=>notify("Không lấy được GPS. Kiểm tra quyền vị trí hoặc nhập thủ công.","warn"),{enableHighAccuracy:true,timeout:10000});
+};
+$("surveyDownload").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(collectState(),null,2)],{type:"application/json"}));a.download="ve3d-khao-sat-"+(state.survey?.surveyDate||"nhap")+".json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);};
+$("surveyImport").onclick=()=>$("surveyImportFile").click();
+$("surveyImportFile").onchange=async e=>{
+  const file=e.target.files[0];if(!file)return;
+  try{if(file.size>4000000)throw new Error("File vượt 4 MB.");const data=JSON.parse(await file.text());if(!confirm("Mở dự án sẽ thay bản nháp. Đã tải/lưu bản hiện tại nếu cần giữ?"))return;applying=true;let ok;try{ok=applyState(data);}finally{applying=false;}if(ok){saveAuto();recordHistory();notify("Đã mở dự án; kiểm tra khảo sát trước khi chốt.","ok");}}
+  catch(error){notify("Không mở được file: "+error.message,"warn");}finally{e.target.value="";}
+};
+// Run before legacy change handlers, which otherwise coerce invalid input to defaults.
+const surveyNumericControls={houseW:"houseW",houseL:"houseL",countInput:"newCount",targetKwpInput:"targetKwp",panelVocInput:"panelVoc",panelVmpInput:"panelVmp",mpptMinInput:"mpptMin",mpptMaxInput:"mpptMax"};
+document.addEventListener("change",e=>{
+  const el=e.target,key=surveyNumericControls[el.id];if(!key)return;
+  const n=surveyNumber(el.value),[lo,hi]=SCENE_NUMBER_RANGES[key];
+  if(state.survey){if(key==="houseW"||key==="houseL")state.survey.houseMeasurements[key]=n??el.value;state.survey.geometryInputs||={};state.survey.geometryInputs[key]=el.value;state.survey.status="draft";}
+  if(n===null||(key==="houseW"||key==="houseL")&&n<4){el.setAttribute("aria-invalid","true");e.stopImmediatePropagation();notify(n===null?"NUM_FINITE: Nhập lại số hợp lệ.":"ROOF_MIN: Mái dưới 4 m. Đo lại hoặc chuyển xử lý riêng.","warn");if(state.survey){renderSurvey();scheduleHistory();saveAuto();}return;}
+  if(key==="mpptMin"&&n>state.mpptMax||key==="mpptMax"&&n<state.mpptMin){el.setAttribute("aria-invalid","true");e.stopImmediatePropagation();notify("MPPT_RANGE: Kiểm tra min/max; giữ nguyên số đã nhập.","warn");if(state.survey){renderSurvey();scheduleHistory();saveAuto();}return;}
+  const next=key==="newCount"?Math.round(Math.min(hi,Math.max(lo,n))):Math.min(hi,Math.max(lo,n));
+  if(next!==n){el.value=next;queueMicrotask(()=>notify(`${key}: ${n} → ${next} (NUM_RANGE)`,"warn"));}
+  el.removeAttribute("aria-invalid");if(state.survey&&next===n)delete state.survey.geometryInputs[key];
+},true);
+new MutationObserver(()=>requestAnimationFrame(resize)).observe($("app"),{attributes:true,attributeFilter:["class"]});
+window.addEventListener("offline",()=>setSurveyStorage("Đang offline — nháp chỉ lưu trên máy, chưa đồng bộ VCC."));
+window.addEventListener("online",()=>setSurveyStorage("Đã có mạng — nháp vẫn ở máy, chưa có xác nhận đồng bộ VCC."));
+
+
+
 
 /* ============================== Vòng lặp render ============================== */
 function resize() {
@@ -5491,6 +5937,7 @@ window.__solar = {
   dimShown: () => dimShown,
   roofDimGroups: () => roofDimGroups,
   prepareBaoGiaPayload, captureSnapshotForView,
+  validateSurvey, getSurveyBoq, surveyPayload, ensureSurveyValid, readSharedSceneHash, saveAuto, renderSurvey, newSurvey,
   textures: () => renderer.info.memory,
 };
 </script>
