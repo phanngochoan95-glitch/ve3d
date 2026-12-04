@@ -63,6 +63,20 @@ server.listen(8133, '127.0.0.1', async () => {
       return false;
     };
     if (!await waitSolar()) throw new Error('app chưa sẵn sàng');
+    // V1.27: các ca bàn phím bên dưới thao tác giao diện chính sau khi đóng tour modal.
+    // Hành vi chặn thao tác nền khi tour mở được kiểm riêng trong test-v127-edge-cases.
+    let tourDismissed = false;
+    for (let i = 0; i < 80; i++) {
+      tourDismissed = await evalJs(`(function(){
+        const overlay = document.getElementById('tourOverlay');
+        if (!overlay || getComputedStyle(overlay).display === 'none') return false;
+        document.getElementById('tourSkip').click();
+        return getComputedStyle(overlay).display === 'none';
+      })()`);
+      if (tourDismissed) break;
+      await new Promise(r => setTimeout(r, 100));
+    }
+    if (!tourDismissed) throw new Error('tour chưa sẵn sàng để đóng trước kiểm thử giao diện chính');
     const shot = async (name) => {
       const s = await send('Page.captureScreenshot', { format: 'png' });
       fs.writeFileSync(ROOT + 'tools\\' + name, Buffer.from(s.result.data, 'base64'));

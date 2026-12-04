@@ -1,133 +1,77 @@
-import http from 'node:http';
-import { spawn } from 'node:child_process';
-import fs from 'node:fs';
-import { makeStaticHandler } from './serve-static.mjs';
+// V1.16 UI regression: node tools/test-v116.mjs [--root=SNAPSHOT] [--output=DIR]
+// Shared harness uses dynamic ports and an isolated Chrome profile; artifacts stay in TEMP.
+import { createHarness } from './cdp-test-harness.mjs';
 
-function findChrome() {
-  const cands = [
-    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-    'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
-    process.env.LOCALAPPDATA + '\\Google\\Chrome\\Application\\chrome.exe',
-  ];
-  return cands.find(p => fs.existsSync(p));
-}
-
-// Start temporary local HTTP server (file tĩnh: index.html + vendor/ three.js)
-const server = http.createServer(makeStaticHandler(ROOT));
-
-server.listen(8125, '127.0.0.1', async () => {
-  try {
-    const chromePath = findChrome();
-    const port = 9450;
-    const tmpDir = 'C:\\Users\\Hoanpn\\AppData\\Local\\Temp\\chrome_cdp_test_v116';
-    if (!fs.existsSync(tmpDir)) fs.mkdirSync(tmpDir, { recursive: true });
-
-    const chromeProc = spawn(chromePath, [
-      '--headless=new',
-      `--remote-debugging-port=${port}`,
-      `--user-data-dir=${tmpDir}`,
-      '--window-size=1360,920',
-      '--disable-gpu',
-      '--no-first-run',
-      '--no-default-browser-check',
-      'http://127.0.0.1:8125/'
-    ]);
-
-    await new Promise(r => setTimeout(r, 2000));
-
-    const listRes = await fetch(`http://127.0.0.1:${port}/json/list`);
-    const data = await listRes.json();
-    const target = data.find(t => t.type === 'page' && t.url.includes('8125'));
-    if (!target) throw new Error('Target page not found: ' + JSON.stringify(data));
-
-    const ws = new WebSocket(target.webSocketDebuggerUrl);
-    let id = 1;
-    const pending = new Map();
-    ws.onmessage = (msg) => {
-      const res = JSON.parse(msg.data);
-      if (res.id && pending.has(res.id)) {
-        pending.get(res.id)(res);
-        pending.delete(res.id);
-      }
-    };
-    await new Promise(r => ws.onopen = r);
-
-    function send(method, params = {}) {
-      return new Promise((resolve) => {
-        const curId = id++;
-        pending.set(curId, resolve);
-        ws.send(JSON.stringify({ id: curId, method, params }));
-      });
-    }
-
-    await send('Page.enable');
-    await send('Runtime.enable');
-
-    for (let i = 0; i < 20; i++) {
-      const chk = await send('Runtime.evaluate', { expression: 'typeof window.__solar !== "undefined"' });
-      if (chk.result?.value === true) break;
-      await new Promise(r => setTimeout(r, 500));
-    }
-
-    const testRes = await send('Runtime.evaluate', {
-      expression: `
-        (function() {
-          const results = {};
-          // 1. Kiểm tra các nút la bàn
-          const dirBtns = Array.from(document.querySelectorAll('#dirPresetsRow .dir-btn'));
-          results.dirBtnsCount = dirBtns.length;
-          results.dirBtnLabels = dirBtns.map(b => b.textContent.trim());
-
-          // Click nút Nam 180°
-          const btnNam = dirBtns.find(b => b.dataset.angle === "180");
-          if (btnNam) btnNam.click();
-          results.angleAfterNam = window.__solar.state.houseAngle;
-          results.angleValText = document.getElementById('angleVal')?.textContent;
-          results.namIsActive = btnNam.classList.contains('active');
-
-          // Click nút Đ.Nam 135°
-          const btnDN = dirBtns.find(b => b.dataset.angle === "135");
-          if (btnDN) btnDN.click();
-          results.angleAfterDN = window.__solar.state.houseAngle;
-          results.angleValTextDN = document.getElementById('angleVal')?.textContent;
-          results.dnIsActive = btnDN.classList.contains('active');
-
-          // 2. Kiểm tra link và nút Báo Giá VCC
-          const linkTop = document.getElementById('linkBaoGiaTop');
-          const linkBtn = document.getElementById('linkBaoGiaBtn');
-          results.hasLinkTop = !!linkTop;
-          results.hasLinkBtn = !!linkBtn;
-          results.linkTopHref = linkTop?.getAttribute('href');
-
-          // 3. Kiểm tra overlay toggle
-          const toggleBtn = document.getElementById('overlayToggleBtn');
-          const overlay = document.getElementById('houseDirOverlay');
-          results.hasToggleBtn = !!toggleBtn;
-          results.initCollapsed = overlay?.classList.contains('collapsed');
-          toggleBtn?.click();
-          results.afterClickCollapsed = overlay?.classList.contains('collapsed');
-          toggleBtn?.click(); // mở lại
-
-          return JSON.stringify(results);
-        })()
-      `,
-      returnByValue: true
+let harness;
+const results = [];
+const check = (name, pass, detail) => {
+  results.push({ name, pass: !!pass, detail });
+  console.log((pass ? 'PASS ' : 'FAIL ') + name + ' ' + JSON.stringify(detail));
+};
+const run = async (name, task) => {
+  try { await task(); } catch (error) { check(name, false, { error: error.message }); }
+};
+try {
+  harness = await createHarness({ initScript: `try { localStorage.setItem('solar3d.tour_done_v1', '1'); } catch {}` });
+  const { evalJs } = harness;
+  await run('C1 compass presets', async () => {
+    const buttons = await evalJs(`Array.from(document.querySelectorAll('#dirPresetsRow .dir-btn'), button => ({
+      angle: Number(button.dataset.angle), label: button.textContent.trim()
+    }))`);
+    check('C1 five named compass presets are available', buttons.length === 5
+      && JSON.stringify(buttons.map(button => button.angle).sort((a, b) => a - b)) === JSON.stringify([0, 90, 135, 180, 270])
+      && buttons.every(button => button.label.includes(button.angle + '°')), buttons);
+  });
+  for (const [angle, label] of [[180, 'Nam'], [135, 'Đông Nam']]) {
+    await run('C2 compass click ' + angle, async () => {
+      const state = await evalJs(`(() => {
+        const button = document.querySelector('#dirPresetsRow .dir-btn[data-angle="${angle}"]');
+        if (!button) throw new Error('Compass preset missing');
+        button.click();
+        return { angle: window.__solar.state.houseAngle, range: document.getElementById('angleRange').value,
+          label: document.getElementById('angleVal').textContent,
+          active: Array.from(document.querySelectorAll('#dirPresetsRow .dir-btn.active'), item => Number(item.dataset.angle)) };
+      })()`);
+      check(`C2 ${label} preset synchronizes state, label, slider and selection`, state.angle === angle
+        && Number(state.range) === angle && state.label.includes(angle + '°') && state.label.includes(label)
+        && state.active.length === 1 && state.active[0] === angle, state);
     });
-
-    console.log('Test Results:', JSON.stringify(testRes));
-
-    // Chụp screenshot để kiểm chứng
-    const snapRes = await send('Page.captureScreenshot', { format: 'png' });
-    if (snapRes.result && snapRes.result.data) {
-      fs.writeFileSync('C:\\Users\\Hoanpn\\My Drive\\3D Thiết kế\\solar-3d-simulator\\tools\\screenshot_v116.png', Buffer.from(snapRes.result.data, 'base64'));
-      console.log('Screenshot saved to tools/screenshot_v116.png');
-    }
-
-    ws.close();
-    chromeProc.kill();
-    server.close();
-  } catch (err) {
-    console.error('Test error:', err);
-    server.close();
   }
-});
+  await run('L1 VCC controls', async () => {
+    const controls = await evalJs(`(() => {
+      const top = document.getElementById('linkBaoGiaTop'), button = document.getElementById('linkBaoGiaBtn');
+      return { topTag: top?.tagName, buttonTag: button?.tagName, href: top?.getAttribute('href'),
+        target: top?.target, rel: top?.rel, topHandler: typeof top?.onclick, buttonHandler: typeof button?.onclick,
+        buttonText: button?.textContent.trim() };
+    })()`);
+    const href = new URL(controls.href);
+    check('L1 VCC top link retains its destination and safe new-tab attributes', controls.topTag === 'A'
+      && href.origin === 'https://baogiacvcc.onrender.com' && href.hash === '#/builder'
+      && controls.target === '_blank' && controls.rel.includes('noopener') && controls.rel.includes('noreferrer'), controls);
+    check('L2 both VCC controls have transfer handlers without opening an external page', controls.buttonTag === 'BUTTON'
+      && controls.topHandler === 'function' && controls.buttonHandler === 'function' && controls.buttonText.includes('VCC'), controls);
+  });
+  await run('T1 direction overlay toggle', async () => {
+    const toggle = await evalJs(`(() => {
+      const button = document.getElementById('overlayToggleBtn'), overlay = document.getElementById('houseDirOverlay');
+      if (!button || !overlay) throw new Error('Direction overlay controls missing');
+      const before = overlay.classList.contains('collapsed');
+      button.click();
+      const after = overlay.classList.contains('collapsed'), afterLabel = button.textContent;
+      button.click();
+      return { before, after, restored: overlay.classList.contains('collapsed'), afterLabel, restoredLabel: button.textContent };
+    })()`);
+    check('T1 two toggle clicks collapse and restore the direction overlay', toggle.after !== toggle.before
+      && toggle.restored === toggle.before && toggle.afterLabel !== toggle.restoredLabel, toggle);
+  });
+  check('E1 no uncaught browser errors', harness.runtimeErrors.length === 0, harness.runtimeErrors);
+  await harness.shot('v116.png');
+  await harness.artifact('v116-results.json', JSON.stringify(results, null, 2));
+  console.log(`V1.16: ${results.filter(result => result.pass).length}/${results.length} PASS`);
+  if (results.some(result => !result.pass)) process.exitCode = 1;
+} catch (error) {
+  console.error('TEST ERROR:', error.stack || error);
+  process.exitCode = 1;
+} finally {
+  await harness?.cleanup();
+}

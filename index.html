@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="description" content="Mô phỏng 3D hệ điện mặt trời: xếp chuỗi pin LONGi 620W trên mọi loại mái, bóc tách khối lượng khung sắt, kiểm tra Voc/MPPT, xuất ảnh, bản vẽ mặt bằng và PDF báo giá sơ bộ." />
 <meta name="theme-color" content="#1473e6" />
 <meta property="og:title" content="Mô phỏng 3D hệ điện mặt trời" />
@@ -107,6 +107,10 @@
   .notice { display: none; margin-top: 12px; padding: 10px 14px; border-radius: var(--radius-md); font-size: 12.5px; line-height: 1.5; border: 1px solid var(--accent-border); background: var(--accent-subtle); color: var(--accent-hover); font-weight: 500; }
   .notice.warn { border-color: #fde68a; background: #fffbeb; color: #92400e; }
   .notice.ok { border-color: #a7f3d0; background: #ecfdf5; color: #065f46; }
+  /* A11Y-3: toast nổi trên canvas khi sheet mobile đang đóng */
+  .toast-msg { display: none; position: fixed; left: 50%; bottom: 76px; transform: translateX(-50%); z-index: 120; max-width: calc(100% - 32px); padding: 10px 14px; border-radius: var(--radius-md); background: rgba(15, 23, 42, .92); color: #fff; font-size: 12.5px; line-height: 1.5; box-shadow: var(--shadow-md); text-align: center; }
+  .toast-msg.warn { background: #92400e; }
+  .toast-msg.ok { background: #065f46; }
 
   /* IO Drawer */
   #ioField > summary { cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--ink-secondary); margin-bottom: 8px; list-style: none; transition: color 0.15s ease; }
@@ -190,8 +194,14 @@
     /* P2 (đánh giá V4): tap-target ≥44px chuẩn chạm — trước đây dir/cam 28px, font 10px */
     .dir-btn { font-size: 11px; padding: 6px 1px; min-height: 44px; }
     .cam-btn { font-size: 11px; padding: 6px 2px; min-height: 44px; }
-    .overlay-toggle-btn { min-height: 40px; min-width: 40px; }
-    .panel-close { min-width: 40px; min-height: 40px; }
+    .overlay-toggle-btn { min-height: 44px; min-width: 44px; }
+    .panel-close { min-width: 44px; min-height: 44px; }
+    /* A11Y-4: chuẩn tap-target ≥44px cho mọi control cảm ứng còn lại */
+    .stepper button { min-height: 44px; }
+    .io-grid .frame-action { min-height: 44px; padding: 10px 4px; }
+    .tum-pos-btn, .bon-type-btn, #optTiltBtn, #closeOnboardingBtn { min-height: 44px; }
+    .hint { padding-right: 70px; } /* FAB ⚙ không che dòng hướng dẫn */
+    .panel input[type="range"] { touch-action: pan-y; } /* vuốt để cuộn panel không bị slider chặn */
   }
 
   /* Details & Checkbox */
@@ -207,7 +217,7 @@
   /* Focus ring: mọi control lộ rõ khi Tab qua bàn phím */
   :where(a, button, .opt, .string-item, .frame-action, .save-btn, .reset-btn, .dir-btn, .cam-btn, .overlay-toggle-btn, .tum-pos-btn, .bon-type-btn, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   input[type="text"]:focus-visible, input[type="number"]:focus-visible, select:focus-visible, input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-  input[type="range"]:focus-visible { outline: none; }
+  input[type="range"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
   input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 6px rgba(20, 115, 230, 0.28), 0 2px 8px rgba(15, 23, 42, 0.25); }
   input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 6px rgba(20, 115, 230, 0.28), 0 2px 8px rgba(15, 23, 42, 0.25); }
 
@@ -555,7 +565,7 @@
       <div class="summary" id="summary">
         Tổng: <b>0 chuỗi</b> · <b>0 tấm</b>
       </div>
-      <div class="notice" id="notice"></div>
+      <div class="notice" id="notice" role="status" aria-live="polite"></div>
 
       <details class="field exp-details" id="testExpField" style="margin-top:14px;background:#fbfcfe;border:1px dashed #c0d1e5;border-radius:8px;padding:10px 12px">
         <summary>🧪 Tính năng thử nghiệm (xem thử)</summary>
@@ -598,6 +608,7 @@
               <input type="range" id="tumZRange" min="-10" max="10" step="0.1" value="0" aria-label="Vị trí Z tum thang" />
             </div>
           </div>
+          <div id="tumGeometryWarning" role="status" aria-live="polite" style="display:none;font-size:11px;color:#b91c1c;margin-top:6px"></div>
           <div style="font-size:10.5px;color:#4a5568;margin-top:6px;font-style:italic">💡 Nhấp & kéo trực tiếp khối tum thang trên canvas 3D để di chuyển.</div>
         </div>
         <div class="exp-row" id="tuongBaoField">
@@ -627,7 +638,7 @@
         </div>
         <div class="exp-row" id="setbackField" style="margin-top:6px">
           <span>Hành lang an toàn gió bão (mái phẳng lùi ≥0.4m — giảm sức chứa)</span>
-          <input type="checkbox" id="setbackCheck" checked aria-label="Bật đường biên an toàn mép mái" />
+          <input type="checkbox" id="setbackCheck" aria-label="Bật đường biên an toàn mép mái" />
         </div>
       </details>
 
@@ -768,14 +779,14 @@
 </div>
 
 <!-- #10 Onboarding tour: spotlight 3 bước cho người mới lần đầu (localStorage solar3d.tour_done_v1) -->
-<div id="tourOverlay" style="display:none; position:fixed; inset:0; z-index:90;">
-  <div id="tourHighlight" style="position:absolute; border:2.5px solid #f59e0b; border-radius:10px; box-shadow:0 0 0 4000px rgba(8,15,25,.5); pointer-events:none; transition: all .25s var(--ease-out);"></div>
-  <div id="tourCard" style="position:absolute; max-width:290px; background:#fff; border-radius:12px; padding:14px 16px; box-shadow:0 10px 30px rgba(15,23,42,.35); transition: all .25s var(--ease-out);">
+<div id="tourOverlay" role="dialog" aria-modal="true" aria-labelledby="tourTitle" style="display:none; position:fixed; inset:0; z-index:90;">
+  <div id="tourHighlight" aria-hidden="true" style="position:absolute; border:2.5px solid #f59e0b; border-radius:10px; box-shadow:0 0 0 4000px rgba(8,15,25,.5); pointer-events:none; transition: all .25s var(--ease-out);"></div>
+  <div id="tourCard" aria-live="polite" style="position:absolute; max-width:290px; background:#fff; border-radius:12px; padding:14px 16px; box-shadow:0 10px 30px rgba(15,23,42,.35); transition: all .25s var(--ease-out);">
     <div style="font-size:10.5px; font-weight:700; letter-spacing:.5px; color:#1473e6" id="tourStep">BƯỚC 1/3</div>
     <div style="font-size:14px; font-weight:700; margin:4px 0 6px; color:#0f172a" id="tourTitle"></div>
     <div style="font-size:12px; color:#475569; line-height:1.55" id="tourBody"></div>
     <div style="display:flex; gap:8px; margin-top:12px; justify-content:space-between; align-items:center">
-      <button id="tourSkip" type="button" style="border:none; background:transparent; color:#64748b; font-size:12px; cursor:pointer; padding:6px 4px; font-weight:600">Bỏ qua hướng dẫn</button>
+      <button id="tourSkip" type="button" style="border:none; background:transparent; color:#64748b; font-size:12px; cursor:pointer; padding:12px 6px; min-height:44px; font-weight:600">Bỏ qua hướng dẫn</button>
       <button id="tourNext" type="button" class="save-btn" style="width:auto; margin:0; padding:9px 18px;">Tiếp ➜</button>
     </div>
   </div>
@@ -1338,15 +1349,34 @@ function buildCompass() {
   compassMesh.position.y = 0.03;
   scene.add(compassMesh);
 }
-// Vị trí tum thang hợp lệ trên mặt sàn mái bằng
-function getTumPos(W, L, tumW, tumL) {
-  const maxOffsetW = Math.max(0, (W - tumW) / 2 - 0.2);
-  const maxOffsetL = Math.max(0, (L - tumL) / 2 - 0.2);
-  const defaultX = -W / 2 + tumW / 2 + 0.35;
-  const defaultZ = -L / 2 + tumL / 2 + 0.35;
-  const x = state.tumX != null ? THREE.MathUtils.clamp(state.tumX, -maxOffsetW, maxOffsetW) : defaultX;
-  const z = state.tumZ != null ? THREE.MathUtils.clamp(state.tumZ, -maxOffsetL, maxOffsetL) : defaultZ;
-  return { x, z, maxOffsetW, maxOffsetL };
+// Tum giữ nguyên kích thước yêu cầu; khoảng hở tính từ mép mái tum, không phải tường.
+const TUM_ROOF_OVERHANG_M = 0.15, TUM_EDGE_CLEARANCE_M = 0.2;
+function getTumPos(W = state.houseW, L = state.houseL, tumW = state.tumW ?? 2.8, tumL = state.tumL ?? 3.5) {
+  const flat = slopeByKey("bang-giua") || slopeByKey("bang");
+  const offX = flat ? flat.origin.x : 0, offZ = flat ? flat.origin.z : 0;
+  const uLen = flat ? flat.uLen : W, vLen = flat ? flat.vLen : L;
+  const inset = TUM_ROOF_OVERHANG_M + TUM_EDGE_CLEARANCE_M;
+  const needW = tumW + 2 * inset, needL = tumL + 2 * inset;
+  const maxOffsetW = Math.max(0, (uLen - needW) / 2);
+  const maxOffsetL = Math.max(0, (vLen - needL) / 2);
+  const defaultX = offX - uLen / 2 + tumW / 2 + inset;
+  const defaultZ = offZ - vLen / 2 + tumL / 2 + inset;
+  const x = offX + THREE.MathUtils.clamp((state.tumX ?? defaultX) - offX, -maxOffsetW, maxOffsetW);
+  const z = offZ + THREE.MathUtils.clamp((state.tumZ ?? defaultZ) - offZ, -maxOffsetL, maxOffsetL);
+  const fits = !!flat && needW <= uLen + 1e-6 && needL <= vLen + 1e-6;
+  const reason = fits ? "" : `Tum thang ${tumW.toFixed(2)} × ${tumL.toFixed(2)} m cần dải bằng ít nhất ${needW.toFixed(2)} × ${needL.toFixed(2)} m (gồm mái tum và khoảng hở mép); hiện có ${uLen.toFixed(2)} × ${vLen.toFixed(2)} m. Tăng dải bằng/kích thước mái, giảm tum hoặc tắt tum để tiếp tục xuất/gửi thiết kế.`;
+  return { x, z, maxOffsetW, maxOffsetL, offX, offZ, fits, needW, needL, uLen, vLen, reason };
+}
+function getObstacleGeometryWarnings() {
+  if (!state.showTumThang || !["bang", "hai_doc_bang"].includes(state.roofType)) return [];
+  const pos = getTumPos();
+  return pos.fits ? [] : [{ type: "tum", reason: pos.reason }];
+}
+function ensureObstacleGeometryValid() {
+  const warnings = getObstacleGeometryWarnings();
+  if (!warnings.length) return true;
+  notify(warnings.map(w => w.reason).join(" "), "warn");
+  return false;
 }
 
 // Y mặt phẳng mái phẳng (slab mái bằng / dải bằng giữa) — lấy từ slope hiện hành thay vì hardcode
@@ -1454,13 +1484,16 @@ function buildBonNuocMesh(W, L) {
 // (mái dốc áp kẹp mép 0.2–0.3m là chuẩn thi công VN, không dùng hành lang 0.40m này)
 function checkSetbackViolations() {
   if (state.showSetback === false) return [];
-  const d = SETBACK_M;
   const bad = [];
   for (const s of state.strings) {
     const slope = slopeByKey(s.slopeKey);
     if (!slope || (slope.key !== "bang" && slope.key !== "bang-giua")) continue;
     const lay = layoutSlots(s.count, s.dir, slope, s.rot);
-    const e = rotExtents(lay, s.rot);
+    // GEOM-1: dùng CÙNG phép chiếu & mép với lúc xếp đặt (layoutProjection + slopeMargin).
+    // rotExtents() + SETBACK_M cố định gây cảnh báo giả khi khung mái bằng tilt 13–25°
+    // và sót vi phạm khi edgeMargin > 0.40 m.
+    const d = slopeMargin(slope);
+    const e = layoutProjection(slope, lay, s.rot);
     if (Math.abs(s.cx) + e.hu > slope.uLen / 2 - d + 1e-6 || Math.abs(s.cy) + e.hv > slope.vLen / 2 - d + 1e-6) {
       bad.push(s.id);
     }
@@ -1535,12 +1568,13 @@ function buildHouse() {
   for (const ex of parts.extras || []) houseGroup.add(ex);
   slopes = parts.slopes; // gán sớm để tum/bồn nước/setback dùng slopeByKey trong lần build này
   tumMeshGroup = null;
-  // tường bao & tum thang (trên mái bằng)
-  if ((state.roofType === "bang" || state.roofType === "hai_doc_bang") && state.showTumThang) {
-    const tumW = Math.min(state.tumW ?? 2.8, W - 0.6);
-    const tumL = Math.min(state.tumL ?? 3.5, L - 0.6);
+  // Chưa thể dựng tum nếu không vừa; giữ kích thước yêu cầu và cảnh báo thay vì tự thu nhỏ.
+  const tumPos = getTumPos();
+  if ((state.roofType === "bang" || state.roofType === "hai_doc_bang") && state.showTumThang && tumPos.fits) {
+    const tumW = state.tumW ?? 2.8;
+    const tumL = state.tumL ?? 3.5;
     const tumH = state.tumH ?? 2.4;
-    const { x: tumX, z: tumZ } = getTumPos(W, L, tumW, tumL);
+    const { x: tumX, z: tumZ } = tumPos;
     const roofY = flatRoofY(); // mặt dải bằng thật (mái 2 dốc + bằng: origin.y của bang-giua, trước đây hardcode wallH+0.25 làm tum/bồn chìm ~1m)
 
     const tumGrp = new THREE.Group();
@@ -1559,7 +1593,7 @@ function buildHouse() {
     tumGrp.add(door);
 
     // Mái tum thang
-    const tumRoof = new THREE.Mesh(new THREE.BoxGeometry(tumW + 0.3, 0.15, tumL + 0.3), roofMat("bang"));
+    const tumRoof = new THREE.Mesh(new THREE.BoxGeometry(tumW + 2 * TUM_ROOF_OVERHANG_M, 0.15, tumL + 2 * TUM_ROOF_OVERHANG_M), roofMat("bang"));
     tumRoof.position.set(0, tumH + 0.075, 0);
     tumRoof.castShadow = tumRoof.receiveShadow = true;
     tumRoof.userData.isTumThang = true;
@@ -1631,6 +1665,7 @@ function buildHouse() {
   buildSunPath();
   rebuildStringGroups();
   renderSlopeOptions();
+  syncTumControls();
 }
 
 /* ============================== Đường ghi kích thước ============================== */
@@ -1897,10 +1932,10 @@ function otherFootprints(slope, exceptId) {
   // (quy đổi sang hệ toạ độ MẶT MÁI của slope — dải bằng lệch tâm có origin.x ≠ 0)
   if ((state.roofType === "bang" || state.roofType === "hai_doc_bang") && state.showTumThang && (slope.key === "bang" || slope.key === "bang-giua")) {
     const W = state.houseW, L = state.houseL;
-    const tumW = Math.min(state.tumW ?? 2.8, W - 0.6);
-    const tumL = Math.min(state.tumL ?? 3.5, L - 0.6);
+    const tumW = state.tumW ?? 2.8;
+    const tumL = state.tumL ?? 3.5;
     const { x: tx, z: tz } = getTumPos(W, L, tumW, tumL);
-    fps.push({ cx: tx - slope.origin.x, cy: tz - slope.origin.z, hu: tumW / 2 + 0.15, hv: tumL / 2 + 0.15, isObstacle: true, name: "Tum thang" });
+    fps.push({ cx: tx - slope.origin.x, cy: tz - slope.origin.z, hu: tumW / 2 + TUM_ROOF_OVERHANG_M, hv: tumL / 2 + TUM_ROOF_OVERHANG_M, isObstacle: true, name: "Tum thang" });
   }
 
   // Thêm vùng cản của Bồn nước Inox nếu bật (cùng quy đổi toạ độ như trên)
@@ -2785,7 +2820,7 @@ renderer.domElement.addEventListener("pointerdown", (e) => {
   if (tumMeshGroup) {
     const thits = raycaster.intersectObjects(tumMeshGroup.children, false);
     if (thits.length) {
-      const roofY = state.wallH + (state.roofType === "bang" ? 0.45 : 0.25);
+      const roofY = flatRoofY(); // GEOM-2: mặt dải bằng thật (trước đây wallH+0.25 → lệch ~1m khi kéo)
       dragging = { type: "tum", planeY: roofY };
       controls.enabled = false;
       renderer.domElement.setPointerCapture(e.pointerId);
@@ -2824,10 +2859,9 @@ renderer.domElement.addEventListener("pointermove", (e) => {
       houseGroup.worldToLocal(p);
       const W = state.houseW, L = state.houseL;
       const tumW = state.tumW ?? 2.8, tumL = state.tumL ?? 3.5;
-      const maxOffsetW = Math.max(0, (W - tumW) / 2 - 0.2);
-      const maxOffsetL = Math.max(0, (L - tumL) / 2 - 0.2);
-      state.tumX = THREE.MathUtils.clamp(p.x, -maxOffsetW, maxOffsetW);
-      state.tumZ = THREE.MathUtils.clamp(p.z, -maxOffsetL, maxOffsetL);
+      const { maxOffsetW, maxOffsetL, offX, offZ } = getTumPos(W, L, tumW, tumL);
+      state.tumX = THREE.MathUtils.clamp(p.x, offX - maxOffsetW, offX + maxOffsetW);
+      state.tumZ = THREE.MathUtils.clamp(p.z, offZ - maxOffsetL, offZ + maxOffsetL);
       buildHouse();
       syncTumControls();
     }
@@ -2932,15 +2966,33 @@ window.addEventListener("pointerup", (e) => {
 /* ============================== Giao diện panel ============================== */
 const $ = id => document.getElementById(id);
 // thông báo ngắn trong panel (tự ẩn sau 7 s) — dùng cho kiểm tra sức chứa mái
-let noticeTimer = null;
+let noticeTimer = null, toastTimer = null, toastEl = null;
 function notify(msg, kind = "info") {
   const el = $("notice");
-  if (!el) return;
-  el.textContent = msg;
-  el.className = "notice" + (kind === "warn" ? " warn" : kind === "ok" ? " ok" : "");
-  el.style.display = "block";
-  clearTimeout(noticeTimer);
-  noticeTimer = setTimeout(() => { el.style.display = "none"; }, 7000);
+  if (el) {
+    el.textContent = msg;
+    el.className = "notice" + (kind === "warn" ? " warn" : kind === "ok" ? " ok" : "");
+    el.style.display = "block";
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => { el.style.display = "none"; }, 7000);
+  }
+  // A11Y-3: trên mobile sheet mặc định đóng → mọi thông báo (kể cả lúc boot) đều vô hình.
+  // Hiện thêm toast nổi trên canvas để người dùng thực sự nhận được phản hồi.
+  const app = $("app");
+  const sheetOpen = app && app.classList.contains("panel-open");
+  if (window.innerWidth <= 760 && !sheetOpen) {
+    if (!toastEl) {
+      toastEl = document.createElement("div");
+      document.body.appendChild(toastEl);
+    }
+    toastEl.textContent = msg;
+    toastEl.className = "toast-msg" + (kind === "warn" ? " warn" : kind === "ok" ? " ok" : "");
+    toastEl.style.display = "block";
+    toastEl.setAttribute("role", "status");
+    toastEl.setAttribute("aria-live", "polite");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { if (toastEl) toastEl.style.display = "none"; }, 5000);
+  }
 }
 function renderRoofOptions() {
   const box = $("roofOptions"); box.innerHTML = "";
@@ -3078,13 +3130,18 @@ function syncTumControls() {
   $("tumLRange").value = tumL; $("tumLVal").textContent = tumL.toFixed(1) + " m";
   $("tumHRange").value = tumH; $("tumHVal").textContent = tumH.toFixed(1) + " m";
 
-  const { x, z, maxOffsetW, maxOffsetL } = getTumPos(W, L, tumW, tumL);
-  $("tumXRange").min = (-maxOffsetW).toFixed(2);
-  $("tumXRange").max = (maxOffsetW).toFixed(2);
+  const { x, z, maxOffsetW, maxOffsetL, offX, offZ, fits, reason } = getTumPos(W, L, tumW, tumL);
+  $("tumGeometryWarning").textContent = reason;
+  $("tumGeometryWarning").style.display = fits ? "none" : "block";
+  $("tumXRange").disabled = $("tumZRange").disabled = !fits;
+  document.querySelectorAll(".tum-pos-btn").forEach(btn => { btn.disabled = !fits; });
+  // GEOM-2: slider dùng toạ độ NHÀ (có lệch tâm trên dải bằng) — min/max phải tính theo offX/offZ
+  $("tumXRange").min = (offX - maxOffsetW).toFixed(2);
+  $("tumXRange").max = (offX + maxOffsetW).toFixed(2);
   $("tumXRange").value = x.toFixed(2);
 
-  $("tumZRange").min = (-maxOffsetL).toFixed(2);
-  $("tumZRange").max = (maxOffsetL).toFixed(2);
+  $("tumZRange").min = (offZ - maxOffsetL).toFixed(2);
+  $("tumZRange").max = (offZ + maxOffsetL).toFixed(2);
   $("tumZRange").value = z.toFixed(2);
 }
 
@@ -3183,6 +3240,23 @@ function calcSolarFactor() {
 function estimatedMonthlyKwh(nPanels) {
   return Math.round(kwOf(nPanels) * YIELD_KWH_PER_KWP_DAY * calcSolarFactor() * (1 + calcBifacialGainPct() / 100) * 30);
 }
+// CALC-1 / REPORT-1: một nguồn số liệu duy nhất cho summary, CSV, PDF, watermark và payload VCC.
+// calcShadingLossPct() là CHỈ BÁO quét đông chí (kịch bản xấu nhất), KHÔNG phải tổn thất năng lượng năm.
+// Theo khuyến nghị audit 27/11: KHÔNG trừ thẳng % này vào kWh năm — sản lượng chính thức do VCC
+// tính từ bảng 63 tỉnh. Vì vậy kWh ở đây LUÔN LÀ "trước che bóng" và được ghi nhãn rõ ở mọi đầu ra.
+function buildReportFacts(nPanels) {
+  const panels = Number.isFinite(nPanels) ? nPanels
+    : state.strings.reduce((a, s) => a + placedPanels(s), 0);
+  return {
+    panels,
+    kwp: kwOf(panels),
+    solarFactor: calcSolarFactor(),
+    bifacialPct: calcBifacialGainPct(),
+    shadePct: calcShadingLossPct(),
+    grossMonthlyKwh: estimatedMonthlyKwh(panels),
+    elec: stringElectricalCheck(),
+  };
+}
 
 // K4-mini: kiểm tra điện chuỗi — Voc lạnh không vượt MPPT max, Vmp nóng không tụt dưới MPPT min
 // (Voc lạnh = n×Voc×1.05 ứng Tmin ~10°C với hệ số nhiệt Voc −0.30%/°C; Vmp nóng = n×Vmp×0.88 ứng Tcell ~60°C)
@@ -3242,20 +3316,23 @@ function calcBifacialGainPct() {
 function renderSummary() {
   const nPanels = state.strings.reduce((a, s) => a + placedPanels(s), 0);
   const sel = state.strings.find(s => s.id === state.selectedId);
-  const totalKw = kwOf(nPanels);
-  const solarFactor = calcSolarFactor();
-  const bif = calcBifacialGainPct(); // #2: +X% sản lượng từ mặt lưng tấm 2 mặt kính (khung mái bằng)
-  const monthlyKwh = estimatedMonthlyKwh(nPanels);
-  const elec = stringElectricalCheck(); // K4-mini: luôn chạy với dữ liệu mặc định datasheet — không phụ thuộc người dùng nhập
+  const facts = buildReportFacts(nPanels);
+  const totalKw = facts.kwp;
+  const solarFactor = facts.solarFactor;
+  const bif = facts.bifacialPct; // #2: +X% sản lượng từ mặt lưng tấm 2 mặt kính (khung mái bằng)
+  const monthlyKwh = facts.grossMonthlyKwh; // CALC-1: sản lượng TRƯỚC che bóng
+  const elec = facts.elec; // K4-mini: luôn chạy với dữ liệu mặc định datasheet — không phụ thuộc người dùng nhập
   let html = `Tổng: <b>${state.strings.length} chuỗi</b> · <b>${nPanels} tấm</b> · <span class="kw-value">≈ ${fmtKw(totalKw)} kWp</span>`;
+  const obstacleWarnings = getObstacleGeometryWarnings();
+  for (const warning of obstacleWarnings) html += `<div style="color:#b91c1c;margin-top:6px">⚠ ${warning.reason}</div>`;
   const invalid = getLayoutWarnings();
   if (invalid.length) html += `<div style="color:#b91c1c;margin-top:6px">⚠ Chuỗi ${invalid.map(s => s.id).join(", ")}: chưa có vị trí hợp lệ sau khi đổi mái/vật cản; chưa tính vào công suất/BOM. Đổi lại thông số hoặc xếp lại pin để khôi phục.</div>`;
   if (nPanels > 0) {
-    html += ` · <span style="font-weight:700;color:#1b7a4b;background:#eafaf1;padding:1px 6px;border-radius:6px;border:1px solid #8fd9b0">≈ ${monthlyKwh.toLocaleString("vi-VN")} kWh/tháng</span>`;
+    html += ` · <span style="font-weight:700;color:#1b7a4b;background:#eafaf1;padding:1px 6px;border-radius:6px;border:1px solid #8fd9b0">≈ ${monthlyKwh.toLocaleString("vi-VN")} kWh/tháng (trước che bóng)</span>`;
     html += ` · <span style="font-size:11px;font-weight:600;color:#0369a1;background:#f0f9ff;padding:1px 6px;border-radius:6px;border:1px solid #bae6fd">Đón nắng: ${(solarFactor * 100).toFixed(0)}%</span>`;
     if (bif > 0) html += ` · <span style="font-size:11px;font-weight:700;color:#065f46;background:#ecfdf5;padding:1px 6px;border-radius:6px;border:1px solid #a7f3d0">☀ Bifacial +${bif}%</span>`;
-    const shadePct = calcShadingLossPct();
-    if (shadePct > 0) html += ` · <span style="font-size:11px;font-weight:600;color:#7c2d12;background:#fff7ed;padding:1px 6px;border-radius:6px;border:1px solid #fed7aa">Che bóng (đông chí): ~${shadePct}%</span>`;
+    const shadePct = facts.shadePct;
+    if (shadePct > 0) html += ` · <span style="font-size:11px;font-weight:600;color:#7c2d12;background:#fff7ed;padding:1px 6px;border-radius:6px;border:1px solid #fed7aa">Che bóng (đông chí): ~${shadePct}% — chưa trừ vào sản lượng</span>`;
     if (!elec.overV.length && !elec.underV.length) html += ` · <span style="font-size:11px;font-weight:600;color:#166534;background:#f0fdf4;padding:1px 6px;border-radius:6px;border:1px solid #bbf7d0">⚡ Điện chuỗi ✓ Voc lạnh ≤ ${state.mpptMax ?? 850} V</span>`;
   }
   if (sel) html += `<br>Đang chọn chuỗi ${sel.id}: vị trí <b>${sel.cx.toFixed(1)}, ${sel.cy.toFixed(1)}</b> m`;
@@ -3405,6 +3482,8 @@ function applyState(d) {
   state.panelVmp = clampNum(d.panelVmp, 1, 120, 44.33);
   state.mpptMin = clampNum(d.mpptMin, 0, 1500, 150);
   state.mpptMax = clampNum(d.mpptMax, 0, 1500, 850);
+  // Khi nhập cả cặp không có trường vừa chỉnh: giữ hai đầu và sắp đúng cửa sổ MPPT.
+  if (state.mpptMin > state.mpptMax) [state.mpptMin, state.mpptMax] = [state.mpptMax, state.mpptMin];
   // K6-P2: vùng mái đa giác (dữ liệu cũ thiếu trường → null = nguyên mái W×L)
   state.roofPoly = normalizeRoofPoly(d.roofPoly);
   state.targetKwp = (d.targetKwp != null && Number.isFinite(Number(d.targetKwp)) && Number(d.targetKwp) > 0 && Number(d.targetKwp) <= 100)
@@ -3662,6 +3741,7 @@ async function copyShareLink() {
 }
 // ---- xuất CSV cho báo giá ----
 function exportCSV() {
+  if (!ensureObstacleGeometryValid()) return;
   const rows = [];
   const push = arr => rows.push(arr.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(","));
   const total = state.strings.reduce((a, s) => a + placedPanels(s), 0);
@@ -3688,14 +3768,13 @@ function exportCSV() {
   }
   push([]);
   push(["Tổng cộng", `${state.strings.length} chuỗi`, `${total} tấm`, `${fmtKw(kwOf(total))} kWp`]);
-  const sf = calcSolarFactor();
-  const monthlyKwh = estimatedMonthlyKwh(total);
-  push(["Sản lượng dự kiến", `${monthlyKwh} kWh/tháng (Đón quang năng ${(sf * 100).toFixed(0)}%)`]);
-  const shadePct = calcShadingLossPct();
-  push(["Suy hao che bóng", shadePct > 0 ? `~${shadePct}% (quét quỹ đạo 6-18h ngày đông chí, trọng số năng lượng)` : "Không có vật cản"]);
-  const bifCsv = calcBifacialGainPct();
+  const facts = buildReportFacts(total);
+  const sf = facts.solarFactor;
+  push(["Sản lượng dự kiến (TRƯỚC che bóng)", `${facts.grossMonthlyKwh} kWh/tháng (Đón quang năng ${(sf * 100).toFixed(0)}%)`]);
+  push(["Suy hao che bóng (chỉ báo)", facts.shadePct > 0 ? `~${facts.shadePct}% (quét quỹ đạo 6-18h ngày đông chí, trọng số năng lượng) — CHƯA trừ vào sản lượng; VCC tính theo bảng 63 tỉnh` : "Không có vật cản"]);
+  const bifCsv = facts.bifacialPct;
   push(["Bifacial gain", bifCsv > 0 ? `+${bifCsv}% (khung mái bằng ${state.rackH ?? 0.4} m, albedo ~0.25)` : "Không áp dụng (áp mái / mặt lưng bị che)"]);
-  const elec = stringElectricalCheck();
+  const elec = facts.elec;
   const elecWarn = [];
   if (elec.overV.length) elecWarn.push(`⚠ Voc lạnh ~${Math.round(elec.worstV)}V vượt MPPT ${state.mpptMin ?? 150}-${state.mpptMax ?? 850}V (chuỗi ${elec.overV.map(o => o.id).join(", ")})`);
   if (elec.underV.length) elecWarn.push(`⚠ Vmp nóng ~${Math.min(...elec.underV.map(o => o.v))}V dưới MPPT min ${state.mpptMin ?? 150}V (chuỗi ${elec.underV.map(o => o.id).join(", ")})`);
@@ -3734,6 +3813,8 @@ $("delDesignBtn").onclick = deleteDesign;
 $("exportBtn").onclick = exportCSV;
 // phím tắt: Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y hoàn tác-làm lại, Delete xoá chuỗi đang chọn
 window.addEventListener("keydown", (e) => {
+  // Tour là modal: chỉ xử lý phím trong dialog, không kích hoạt thao tác nền.
+  if ($("tourOverlay") && getComputedStyle($("tourOverlay")).display !== "none") return;
   const tag = (e.target?.tagName || "").toLowerCase();
   const typing = tag === "input" || tag === "textarea" || tag === "select" || e.target?.isContentEditable;
   const mod = e.ctrlKey || e.metaKey;
@@ -3879,16 +3960,17 @@ document.querySelectorAll(".tum-pos-btn").forEach(btn => {
     const pos = btn.dataset.pos;
     const W = state.houseW, L = state.houseL;
     const tumW = state.tumW ?? 2.8, tumL = state.tumL ?? 3.5;
-    const maxW = Math.max(0, (W - tumW) / 2 - 0.2);
-    const maxL = Math.max(0, (L - tumL) / 2 - 0.2);
+    const { maxOffsetW, maxOffsetL, offX, offZ } = getTumPos(W, L, tumW, tumL);
+    const xMin = offX - maxOffsetW, xMax = offX + maxOffsetW;
+    const zMin = offZ - maxOffsetL, zMax = offZ + maxOffsetL;
     if (pos === "back-left") {
-      state.tumX = -maxW; state.tumZ = -maxL;
+      state.tumX = xMin; state.tumZ = zMin;
     } else if (pos === "back-right") {
-      state.tumX = maxW; state.tumZ = -maxL;
+      state.tumX = xMax; state.tumZ = zMin;
     } else if (pos === "center") {
-      state.tumX = 0; state.tumZ = 0;
+      state.tumX = offX; state.tumZ = offZ;
     } else if (pos === "front-left") {
-      state.tumX = -maxW; state.tumZ = maxL;
+      state.tumX = xMin; state.tumZ = zMax;
     }
     buildHouse();
     syncTumControls();
@@ -4174,19 +4256,33 @@ function tourPlace(idx) {
     $("tourNext").textContent = idx === TOUR_STEPS.length - 1 ? "Hoàn tất ✓" : "Tiếp ➜";
   }, prefersReducedMotion() ? 60 : 340); // đợi scrollIntoView + panel sheet (mobile .28s)
 }
+let tourReturnFocus = null;
 function tourStart() {
   tourIdx = 0;
+  tourReturnFocus = document.activeElement; // A11Y-2: nhớ chỗ cần trả focus khi đóng
   $("tourOverlay").style.display = "block";
   if (window.innerWidth <= 760) $("app").classList.add("panel-open"); // mobile: mở sheet trước
   tourPlace(0);
+  $("tourNext").focus();
 }
 function tourFinish() {
   $("tourOverlay").style.display = "none";
   try { localStorage.setItem(TOUR_KEY, "1"); } catch (e) {}
+  if (tourReturnFocus && typeof tourReturnFocus.focus === "function") tourReturnFocus.focus();
+  tourReturnFocus = null;
 }
 if ($("tourOverlay")) {
   $("tourNext").onclick = () => { tourIdx++; tourIdx < TOUR_STEPS.length ? tourPlace(tourIdx) : tourFinish(); };
   $("tourSkip").onclick = tourFinish;
+  // A11Y-2: Escape thoát + bẫy Tab trong dialog (không để Tab đi xuyên ra controls phía sau)
+  $("tourOverlay").addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { e.preventDefault(); tourFinish(); return; }
+    if (e.key !== "Tab") return;
+    const list = [$("tourSkip"), $("tourNext")];
+    const i = list.indexOf(document.activeElement);
+    if (e.shiftKey && i <= 0) { e.preventDefault(); list[list.length - 1].focus(); }
+    else if (!e.shiftKey && i === list.length - 1) { e.preventDefault(); list[0].focus(); }
+  });
   // chỉ chạy lần đầu; không chạy trong iframe nhúng Studio của VCC; chạy sau khi veil + entrance tàn
   const inIframe = window.parent && window.parent !== window;
   if (!inIframe) {
@@ -4369,8 +4465,9 @@ function calcShadingLossPct() {
 
 // Chuẩn bị toàn bộ dữ liệu 3D (kWp, số tấm, BOM sắt thép, ảnh 3D snapshot, scene JSON)
 function prepareBaoGiaPayload() {
-  const placed = state.strings.reduce((sum, s) => sum + placedPanels(s), 0);
-  const kwp = kwOf(placed);
+  const facts = buildReportFacts();
+  const placed = facts.panels, kwp = facts.kwp;
+  const obstacleWarnings = getObstacleGeometryWarnings();
   const bom = calcRackBOM();
   const bomSummary = {
     railM: bom.rail3x6.len,
@@ -4394,7 +4491,8 @@ function prepareBaoGiaPayload() {
   return {
     type: "VCC_SOLAR_3D_DATA",
     schemaVersion: 1,
-    geometryValid: getLayoutWarnings().length === 0,
+    geometryValid: getLayoutWarnings().length === 0 && obstacleWarnings.length === 0,
+    geometryWarnings: obstacleWarnings.map(w => w.reason),
     kwp: Number(kwp.toFixed(2)),
     panels: placed,
     roof: state.roofType,
@@ -4409,10 +4507,11 @@ function prepareBaoGiaPayload() {
     roofPitchDeg: state.roofAngle,
     rackTiltDeg: state.roofType === 'bang' && state.mount === 'khungsat' ? state.rackTilt : null,
     bom: bomSummary,
-    solarFactorPct: Math.round(calcSolarFactor() * 100), // hệ số đón nắng theo hướng×nghiêng — VCC dùng đối chiếu (nguồn sự thật sản lượng là bảng 63 tỉnh bên VCC)
-    bifacialGainPct: calcBifacialGainPct(), // #2: +% mặt lưng tấm 2 mặt kính (khung mái bằng) — VCC tự quyết định có nhân vào sản lượng hay không
-    shadingLossPct: calcShadingLossPct(),
-    stringVocMaxV: (() => { const e = stringElectricalCheck(); return e.worstV ? Math.round(e.worstV) : null; })(),
+    solarFactorPct: Math.round(facts.solarFactor * 100), // hệ số đón nắng theo hướng×nghiêng — VCC dùng đối chiếu (nguồn sự thật sản lượng là bảng 63 tỉnh bên VCC)
+    bifacialGainPct: facts.bifacialPct, // #2: +% mặt lưng tấm 2 mặt kính (khung mái bằng) — VCC tự quyết định có nhân vào sản lượng hay không
+    shadingLossPct: facts.shadePct, // chỉ báo đông chí — VCC tự quyết, không trừ thẳng vào sản lượng năm
+    preShadeMonthlyKwh: facts.grossMonthlyKwh, // CALC-1: kWh trước che bóng (đã ghi nhãn rõ ở mọi đầu ra)
+    stringVocMaxV: facts.elec.worstV ? Math.round(facts.elec.worstV) : null,
     mpptMin: state.mpptMin ?? 150,
     mpptMax: state.mpptMax ?? 850,
     snapshot: primarySnapshot, // Tương thích ngược (1 ảnh)
@@ -4448,6 +4547,7 @@ function isTrustedVccMessage(event) {
 
 // Chuyển dữ liệu sang Báo Giá VCC (hỗ trợ cả iframe embedded, window.opener và mở tab mới)
 function handleTransferToBaoGia() {
+  if (!ensureObstacleGeometryValid()) return;
   const payload = prepareBaoGiaPayload();
   const targetOrigin = getVccPeerOrigin();
 
@@ -4549,7 +4649,8 @@ $("hourRange").addEventListener("input", () => {
 const YIELD_KWH_PER_KWP_DAY = 4.0; // hệ số sản lượng trung bình VN (kWh/kWp/ngày) dùng ước tính
 function watermarkInfo() {
   const nPanels = state.strings.reduce((a, s) => a + placedPanels(s), 0);
-  const kw = kwOf(nPanels);
+  const facts = buildReportFacts(nPanels);
+  const kw = facts.kwp;
   const roof = ROOF_TYPES.find(t => t.v === state.roofType);
   let mountText = state.mount === "khungsat" ? "Có khung sắt" : "Áp mái";
   if (state.mount === "khungsat") {
@@ -4562,7 +4663,7 @@ function watermarkInfo() {
     ["Công suất", `≈ ${fmtKw(kw)} kWp`],
     ["Kích thước mái", `${state.houseW} × ${state.houseL} m (${roof ? roof.label : "—"})`],
     ["Loại lắp đặt", mountText],
-    ["Sản lượng dự kiến", `≈ ${estimatedMonthlyKwh(nPanels).toLocaleString("vi-VN")} kWh/tháng (Đón nắng ${(calcSolarFactor() * 100).toFixed(0)}%)`],
+    ["Sản lượng dự kiến (trước che bóng)", `≈ ${facts.grossMonthlyKwh.toLocaleString("vi-VN")} kWh/tháng (Đón nắng ${(facts.solarFactor * 100).toFixed(0)}%)`],
   ];
 }
 function roundRectPath(ctx, x, y, w, h, r) {
@@ -4575,16 +4676,16 @@ function roundRectPath(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 function drawWatermark(canvas, ctx, customLabel) {
-  const s = canvas.width / Math.max(1, wrap.clientWidth); // pixel vật lý / css (màn retina *2)
-  const rows = watermarkInfo();
-  const d = new Date();
+  const s = canvas.width / Math.max(1, wrap.clientWidth);
+  const rows = watermarkInfo(), d = new Date();
   const title = customLabel ? `${customLabel} · ${d.toLocaleDateString("vi-VN")}` : `MÔ PHỎNG 3D ĐIỆN MẶT TRỜI · ${d.toLocaleDateString("vi-VN")}`;
-  const pad = 14 * s, rowH = 19 * s, titleH = 21 * s, gapTitle = 7 * s;
+  const pad = 14 * s, rowH = 19 * s, titleH = 21 * s, gapTitle = 7 * s, margin = 16 * s;
   const FONT = 'px "Segoe UI", system-ui, Arial, sans-serif';
-  // co nhẹ cỡ chữ tiêu đề nếu khung tràn ngang (màn hình rất hẹp)
+  const maxBoxW = Math.max(1, canvas.width - 2 * margin);
+  const maxTextW = Math.max(1, maxBoxW - 2 * pad);
   let titleSize = 14.5 * s;
   ctx.font = `700 ${titleSize}${FONT}`;
-  while (ctx.measureText(title).width > canvas.width - 32 * s && titleSize > 11 * s) {
+  while (ctx.measureText(title).width > maxTextW && titleSize > 11 * s) {
     titleSize -= 0.5 * s;
     ctx.font = `700 ${titleSize}${FONT}`;
   }
@@ -4592,30 +4693,58 @@ function drawWatermark(canvas, ctx, customLabel) {
   ctx.font = `600 ${13.5 * s}${FONT}`;
   let innerW = 0;
   for (const [k, v] of rows) innerW = Math.max(innerW, ctx.measureText(k).width + 12 * s + ctx.measureText(v).width);
-  const boxW = Math.max(titleW, innerW) + pad * 2;
-  const boxH = pad * 2 + titleH + gapTitle + rows.length * rowH;
-  const x = 16 * s, y = canvas.height - boxH - 16 * s;
+  const boxW = Math.min(maxBoxW, Math.max(titleW, innerW) + 2 * pad);
+  const contentW = Math.max(1, boxW - 2 * pad);
+  const linesFor = text => {
+    const lines = [];
+    let line = "";
+    for (const word of String(text).split(/\s+/)) {
+      if (line && ctx.measureText(line + " " + word).width > contentW) { lines.push(line); line = ""; }
+      let part = word;
+      while (part.length > 1 && ctx.measureText(part).width > contentW) {
+        let cut = 1;
+        while (cut < part.length && ctx.measureText(part.slice(0, cut + 1)).width <= contentW) cut++;
+        if (line) { lines.push(line); line = ""; }
+        lines.push(part.slice(0, cut)); part = part.slice(cut);
+      }
+      line = line ? line + " " + part : part;
+    }
+    if (line || !lines.length) lines.push(line);
+    return lines;
+  };
+  ctx.font = `700 ${titleSize}${FONT}`;
+  const titleLines = linesFor(title);
+  ctx.font = `600 ${13.5 * s}${FONT}`;
+  // Hàng rộng giữ hai cột; hàng dài trên ảnh hẹp xếp nhãn và giá trị thành các dòng riêng.
+  const body = rows.map(([key, value]) => {
+    const stacked = ctx.measureText(key).width + 12 * s + ctx.measureText(value).width > contentW;
+    const keys = stacked ? linesFor(key) : [key], values = stacked ? linesFor(value) : [value];
+    return { keys, values, stacked, height: stacked ? (keys.length + values.length) * rowH + 4 * s : rowH };
+  });
+  const boxH = 2 * pad + titleLines.length * titleH + gapTitle + body.reduce((sum, row) => sum + row.height, 0);
+  const x = margin, y = canvas.height - boxH - margin;
   ctx.save();
   roundRectPath(ctx, x, y, boxW, boxH, 10 * s);
-  ctx.fillStyle = "rgba(13, 27, 42, 0.78)";
-  ctx.fill();
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.28)";
-  ctx.lineWidth = Math.max(1, s);
-  ctx.stroke();
-  ctx.textBaseline = "middle";
-  ctx.textAlign = "left";
-  ctx.fillStyle = "#ffd43b";
-  ctx.fillText(title, x + pad, y + pad + titleH / 2);
+  ctx.fillStyle = "rgba(13, 27, 42, 0.78)"; ctx.fill();
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.28)"; ctx.lineWidth = Math.max(1, s); ctx.stroke();
+  ctx.textBaseline = "middle"; ctx.textAlign = "left"; ctx.fillStyle = "#ffd43b";
+  ctx.font = `700 ${titleSize}${FONT}`;
+  titleLines.forEach((line, i) => ctx.fillText(line, x + pad, y + pad + (i + 0.5) * titleH));
   ctx.font = `600 ${13.5 * s}${FONT}`;
-  let ty = y + pad + titleH + gapTitle + rowH / 2;
-  for (const [k, v] of rows) {
-    ctx.textAlign = "left";
-    ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
-    ctx.fillText(k, x + pad, ty);
-    ctx.textAlign = "right";
-    ctx.fillStyle = "#ffffff";
-    ctx.fillText(v, x + boxW - pad, ty);
-    ty += rowH;
+  let ty = y + pad + titleLines.length * titleH + gapTitle;
+  for (const row of body) {
+    ctx.textAlign = "left"; ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
+    if (row.stacked) {
+      for (const line of row.keys) { ctx.fillText(line, x + pad, ty + rowH / 2); ty += rowH; }
+      ctx.fillStyle = "#ffffff";
+      for (const line of row.values) { ctx.fillText(line, x + pad, ty + rowH / 2); ty += rowH; }
+      ty += 4 * s;
+    } else {
+      ctx.fillText(row.keys[0], x + pad, ty + rowH / 2);
+      ctx.textAlign = "right"; ctx.fillStyle = "#ffffff";
+      ctx.fillText(row.values[0], x + boxW - pad, ty + rowH / 2);
+      ty += rowH;
+    }
   }
   ctx.restore();
 }
@@ -4889,6 +5018,7 @@ function renderPlanCanvas() {
 
 // Tự động chụp bộ 4 bức ảnh phối cảnh chuẩn để nhúng trang trọng vào Báo Giá PDF
 function captureStandardSnapshots() {
+  if (getObstacleGeometryWarnings().length) return [];
   const snaps = [];
   try {
     // 1. Góc nhìn phối cảnh 3D thực tế
@@ -4941,6 +5071,7 @@ function captureStandardSnapshots() {
   return snaps;
 }
 $("saveBtn").onclick = () => {
+  if (!ensureObstacleGeometryValid()) return;
   const out = renderSnapshotCanvas();
   out.toBlob(blob => {
     const a = document.createElement("a");
@@ -4952,6 +5083,7 @@ $("saveBtn").onclick = () => {
 };
 // K6: tải riêng bản vẽ mặt bằng 2D (PNG, có kích thước + thước tỷ lệ)
 $("planBtn").onclick = () => {
+  if (!ensureObstacleGeometryValid()) return;
   const out = renderPlanCanvas();
   out.toBlob(blob => {
     const a = document.createElement("a");
@@ -5105,6 +5237,7 @@ polyCanvas.addEventListener("mousemove", (e) => {
 polyCanvas.addEventListener("mouseleave", () => { polyHover = null; polyDraw(); });
 polyCanvas.addEventListener("dblclick", (e) => { e.preventDefault(); $("polySave").click(); });
 function exportPDF() {
+  if (!ensureObstacleGeometryValid()) return;
   const canvasOut = renderSnapshotCanvas();
   $("printImg").src = canvasOut.toDataURL("image/png");
   $("printDate").textContent = new Date().toLocaleString("vi-VN");
@@ -5126,21 +5259,22 @@ function exportPDF() {
   const totalKw = kwOf(totalPanels);
   $("pTotalPanels").textContent = `${totalPanels} tấm`;
   $("pTotalKw").textContent = `≈ ${fmtKw(totalKw)} kWp`;
-  const sf = calcSolarFactor();
-  const bifPdf = calcBifacialGainPct();
-  $("pMonthlyYield").textContent = `≈ ${estimatedMonthlyKwh(totalPanels).toLocaleString("vi-VN")} kWh/tháng (Đón quang năng: ${(sf * 100).toFixed(0)}%${bifPdf > 0 ? ` · Bifacial +${bifPdf}%` : ""})`;
+  const facts = buildReportFacts(totalPanels);
+  const sf = facts.solarFactor;
+  const bifPdf = facts.bifacialPct;
+  $("pMonthlyYield").textContent = `≈ ${facts.grossMonthlyKwh.toLocaleString("vi-VN")} kWh/tháng (trước che bóng · Đón quang năng: ${(sf * 100).toFixed(0)}%${bifPdf > 0 ? ` · Bifacial +${bifPdf}%` : ""})`;
   if ($("pBifacialRow")) $("pBifacialRow").style.display = bifPdf > 0 ? "" : "none";
   if ($("pBifacialNote")) $("pBifacialNote").textContent = bifPdf > 0 ? `+${bifPdf}% (albedo ~0.25, giàn ${state.rackH ?? 0.4} m)` : "—";
-  const elec = stringElectricalCheck();
+  const elec = facts.elec;
   const underNote = elec.underV.length
     ? ` · ⚠ Vmp nóng ~${Math.min(...elec.underV.map(o => o.v))} V DƯỚI MPPT min ${state.mpptMin ?? 150} V`
     : "";
   $("pElecCheck").textContent = totalPanels > 0
     ? `Voc lạnh tối đa ~${Math.round(elec.worstV)} V (MPPT ${state.mpptMin ?? 150}–${state.mpptMax ?? 850} V)${elec.overV.length ? " ⚠ VƯỢT" : (elec.underV.length ? "" : " ✓")}${underNote}`
     : "—";
-  const shadePct = calcShadingLossPct();
+  const shadePct = facts.shadePct;
   if ($("pShadingRow")) $("pShadingRow").style.display = shadePct > 0 ? "" : "none";
-  if ($("pShadingNote")) $("pShadingNote").textContent = `~${shadePct}%`;
+  if ($("pShadingNote")) $("pShadingNote").textContent = `~${shadePct}% (đông chí — chưa trừ vào sản lượng)`;
   // thông tin khách hàng nhận từ URL Báo giá VCC (?c_name=&c_addr=) — có thì in vào báo cáo
   if ($("pCustomerRow")) {
     const ci = state.customerInfo;
@@ -5288,7 +5422,10 @@ updateCustomFields();
       applying = true;
       if (applyState(sharedScene)) {
         const target = Number(params.get('kwp'));
-        if (Number.isFinite(target) && target > 0 && target <= 100) state.targetKwp = target;
+        if (Number.isFinite(target) && target > 0 && target <= 100) {
+          state.targetKwp = target;
+          syncTargetKwpFromCount();
+        }
         if (params.get('c_name') || params.get('c_addr')) {
           state.customerInfo = { name: params.get('c_name') || '', address: params.get('c_addr') || '',
             lat: params.get('lat') || null, lon: params.get('lon') || null };
@@ -5485,12 +5622,12 @@ window.__solar = {
   layoutSlots, placedPanels, roofCapacity, roofUsed, planPlacement, repackSlope, addString, notify,
   collectState, applyState, undo, redo, exportCSV, exportPDF, setCameraView, cameraPoseFor, shareURL, getBaoGiaUrl,
   refreshAll, buildHouse, calcSolarFactor, calcBifacialGainPct, checkSetbackViolations, stringElectricalCheck, calcShadingLossPct, sunDirAt, getBonNuocPos, getTumPos, flatRoofY, renderPlanCanvas, captureStandardSnapshots,
-  calcRackBOM, getLayoutWarnings, layoutProjection, insideRoof, collides, isFlatSlope,
+  calcRackBOM, getLayoutWarnings, getObstacleGeometryWarnings, layoutProjection, insideRoof, collides, isFlatSlope,
   polyAreaM2, pointInPoly, polySlotOK, applyRoofPoly, rebuildPolyOutline, roofPlanAreaM2, getHoverStringId: () => hoverStringId, hoverBoxVisible: () => hoverBox.visible, sunPathGroup: () => sunPathGroup,
   getHistory: () => ({ hist, histIdx }),
   dimShown: () => dimShown,
   roofDimGroups: () => roofDimGroups,
-  prepareBaoGiaPayload, captureSnapshotForView,
+  prepareBaoGiaPayload, buildReportFacts, captureSnapshotForView,
   textures: () => renderer.info.memory,
 };
 </script>
