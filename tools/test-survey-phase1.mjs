@@ -95,12 +95,17 @@ try{
   await fixture();
   await js(`(()=>{const S=window.__solar;S.state.customerInfo={name:'PRIVATE-CUSTOMER',address:'PRIVATE-ADDRESS'};window.sharedUrl=S.shareURL();S.saveAuto();history.replaceState(null,'',window.sharedUrl);return true;})()`);
   check('public share excludes VCC customer info',await js('!window.sharedUrl.includes("PRIVATE-CUSTOMER")&&!window.sharedUrl.includes("PRIVATE-ADDRESS")'));
+  // Let the source fixture's pending 400ms autosave finish before editing another
+  // tab on the same origin; otherwise that unrelated write can replace the edit.
+  await js('new Promise(r=>setTimeout(r,450))');
   const target=await h.send('Target.createTarget',{url:await js('window.sharedUrl')});const peer=await h.attachTarget(target.result.targetId);
   for(let i=0;i<50;i++){try{if(await peer.evalJs('!!window.__solar'))break;}catch{}await new Promise(r=>setTimeout(r,100));}
   const d=await peer.evalJs(`(()=>{const S=window.__solar,first=S.state.survey?.surveyorName;const e=document.getElementById('survey-surveyNotes');e.value='Edited in shared tab';e.dispatchEvent(new Event('input',{bubbles:true}));S.saveAuto();return {first,hash:location.hash,note:S.state.survey.surveyNotes};})()`);
   check('new tab restores shared survey and edits discard stale hash',d.first==='Test surveyor'&&d.hash===''&&d.note==='Edited in shared tab',d);
-  await peer.send('Page.reload');for(let i=0;i<50;i++){try{if(await peer.evalJs('!!window.__solar'))break;}catch{}await new Promise(r=>setTimeout(r,100));}
-  check('reload retains most recent edit',await peer.evalJs('window.__solar.state.survey?.surveyNotes==="Edited in shared tab"'));
+  await peer.evalJs('window.surveyReloadOldDocument=true');await peer.send('Page.reload');
+  let reloaded=false;for(let i=0;i<50;i++){try{if(await peer.evalJs('!window.surveyReloadOldDocument&&!!window.__solar')){reloaded=true;break;}}catch{}await new Promise(r=>setTimeout(r,100));}
+  const reload=await peer.evalJs('({note:window.__solar?.state.survey?.surveyNotes,saved:JSON.parse(localStorage.getItem("solar3d.autosave.v1"))?.survey?.surveyNotes})');
+  check('reload retains most recent edit',reloaded&&reload.note==='Edited in shared tab'&&reload.saved==='Edited in shared tab',reload);
   await h.send('Target.closeTarget',{targetId:target.result.targetId});
  });
  await run('S10 duplicate IDs, off-model panels, reset and storage',async()=>{

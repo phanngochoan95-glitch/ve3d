@@ -2232,9 +2232,9 @@ function roofUsed(slope) {
     .reduce((a, s) => a + placedPanels(s), 0);
 }
 // tìm phương án đặt chuỗi: giảm dần số tấm tới khi vừa chỗ trống THẬT (không đè chuỗi cũ)
-function planPlacement(slope, wanted, dir) {
+function planPlacement(slope, wanted, dir, minCount = 1) {
   const cap = roofCapacity(slope, dir);
-  for (let n = Math.min(wanted, cap); n >= 1; n--) {
+  for (let n = Math.min(wanted, cap); n >= minCount; n--) {
     const lay = layoutSlots(n, dir, slope);
     if (!lay.fits || !lay.slots.length) continue;
     const spot = findFreeSpot(slope, lay);
@@ -2289,19 +2289,20 @@ function repackSlope(slope, dir, addCount) {
 }
 // Đặt 1 chuỗi mới lên mái CÓ KIỂM TRA: tôn trọng sức chứa, không đè chuỗi cũ;
 // nếu chật thì thử xếp lại các chuỗi cũ (repack) trước khi bó tay.
-function placeStringOnSlope(slope, wanted, dir) {
+function placeStringOnSlope(slope, wanted, dir, minCount = 1) {
   const cap = roofCapacity(slope, dir);
   const used = roofUsed(slope);
   const free = Math.max(0, cap - used);
   if (free < 1) return { error: "full", cap, used, free };
   const want = Math.min(wanted, free);
-  let plan = planPlacement(slope, want, dir);
+  if (want < minCount) return { error: "minimum", cap, used, free };
+  let plan = planPlacement(slope, want, dir, minCount);
   // F02-live (v1.27): như revalidateStrings — giàn mái bằng xoay theo nhà nên hướng tấm
   // cũ có thể không đủ chỗ trong khi hướng còn lại vừa đủ. Thử hướng còn lại trước khi
   // chấp nhận thiếu tấm; chỉ lấy phương án đặt được nhiều tấm hơn (hòa thì giữ hướng cũ).
   if (isFlatRack(slope) && (!plan || plan.count < want)) {
     const altDir = dir === "doc" ? "ngang" : "doc";
-    const altPlan = planPlacement(slope, want, altDir);
+    const altPlan = planPlacement(slope, want, altDir, minCount);
     if (altPlan && (!plan || altPlan.count > plan.count)) { plan = altPlan; dir = altDir; }
   }
   let repacked = false;
@@ -4357,26 +4358,63 @@ $("autoBtn").onclick = () => {
   const dir = state.dirChoice || "doc";
   const added = [];
   const notes = [];
-  let repacked = 0;
+  // Survey mode excludes electrically invalid strings from the scene. Split before
+  // placement so auto-fill never creates a hidden, zero-panel string after rebuild.
+  const minCount = state.survey ? Math.max(1, Math.ceil(state.mpptMin / (state.panelVmp * .88))) : 1;
+  const maxCount = state.survey ? Math.floor(state.mpptMax / (state.panelVoc * 1.05)) : Infinity;
+  if (maxCount < minCount) {
+    notify(`Không thể xếp chuỗi hợp lệ: MPPT cần ít nhất ${minCount} tấm nhưng Voc chỉ cho phép tối đa ${maxCount} tấm/chuỗi. Kiểm tra thông số tấm pin và inverter.`, "warn");
+    return;
+  }
+  const before = state.strings.reduce((n, s) => n + placedPanels(s), 0);
+  const repacked = new Set();
   for (const slope of slopes) {
     const cap = roofCapacity(slope, dir);
     if (cap < 1) continue;
-    const used = roofUsed(slope);
-    if (used >= cap) { notes.push(`${slope.label} đã kín ${used}/${cap}`); continue; }
-    const res = placeStringOnSlope(slope, cap - used, dir);
-    if (res.error) { notes.push(`${slope.label} còn ${cap - used} tấm nhưng không xếp được`); continue; }
-    if (res.repacked) repacked++;
-    added.push(res.str);
+    if (roofUsed(slope) >= cap) { notes.push(`${slope.label} đã kín ${roofUsed(slope)}/${cap}`); continue; }
+    while (roofUsed(slope) < cap) {
+      const free = cap - roofUsed(slope);
+      if (free < minCount) { notes.push(`${slope.label} còn ${free} chỗ, chưa đủ chuỗi tối thiểu ${minCount} tấm theo MPPT`); break; }
+      if (state.survey && state.strings.length >= 200) { notes.push("Đã đạt giới hạn 200 chuỗi"); break; }
+      let wanted = Math.min(free, maxCount);
+      if (free > maxCount) {
+        // Prefer complete rows; e.g. an 18-panel face fits 9+9, whereas the
+        // bounding box of a 15-panel block would occupy both available rows.
+        const lay = layoutSlots(wanted, dir, slope);
+        const cols = lay.slots.filter(p => p.y === lay.slots[0]?.y).length;
+        const wholeRows = cols ? Math.floor(wanted / cols) * cols : 0;
+        if (wholeRows >= minCount) wanted = wholeRows;
+        if (free >= 2 * minCount && free - wanted < minCount) wanted = free - minCount;
+      }
+      const previous = state.strings.map(s => ({ ...s }));
+      const previousPlaced = previous.map(s => placedPanels(s));
+      const nextId = state.nextId;
+      const previousDir = state.dirChoice;
+      const res = placeStringOnSlope(slope, wanted, dir, minCount);
+      if (res.error) { notes.push(`${slope.label} còn ${free} chỗ nhưng không đủ vùng liền mạch cho chuỗi${state.survey ? ` tối thiểu ${minCount} tấm theo MPPT` : ""}`); break; }
+      revalidateStrings();
+      if (placedPanels(res.str) !== res.str.count || previous.some((s, i) => placedPanels(state.strings.find(current => current.id === s.id)) < previousPlaced[i])) {
+        // Reject only this attempt; keep all existing strings and their positions.
+        state.strings = previous; state.nextId = nextId; state.dirChoice = previousDir;
+        notes.push(`${slope.label} chưa tìm được chuỗi hợp lệ; đã giữ bố trí hiện có`);
+        break;
+      }
+      if (res.repacked) repacked.add(slope.key);
+      added.push(res.str);
+      if (!state.survey) break;
+    }
   }
   if (added.length) {
     buildHouse();
     selectString(added[added.length - 1].id);
     refreshAll();
-    const total = added.reduce((a, s) => a + s.count, 0);
-    notify(`⚡ Đã xếp thêm ${added.length} chuỗi · ${total} tấm${repacked ? ` (xếp lại ${repacked} mái)` : ""}.${notes.length ? " " + notes.join("; ") + "." : ""}`, "ok");
+    const total = state.strings.reduce((n, s) => n + placedPanels(s), 0) - before;
+    const addedIds = new Set(added.map(s => s.id));
+    const count = state.strings.filter(s => addedIds.has(s.id) && placedPanels(s) > 0).length;
+    notify(`⚡ Đã xếp thêm ${count} chuỗi · ${total} tấm${repacked.size ? ` (xếp lại ${repacked.size} mái)` : ""}.${notes.length ? " " + notes.join("; ") + "." : ""}`, "ok");
   } else {
     refreshAll();
-    notify(notes.length ? `Không còn chỗ trống: ${notes.join("; ")}.` : "Không có mái trống để xếp.", "warn");
+    notify(notes.length ? `Chưa xếp thêm được: ${notes.join("; ")}.` : "Không có mái trống để xếp.", "warn");
   }
 };
 $("clearBtn").onclick = () => {
@@ -5787,7 +5825,14 @@ $("surveyBody").addEventListener("change",e=>{
 $("surveyBody").addEventListener("click",e=>{
   const btn=e.target.closest("button,a");if(!btn||!state.survey)return;
   if(btn.dataset.surveyStep!==undefined){surveyStep=Number(btn.dataset.surveyStep);renderSurvey();}
-  if(btn.dataset.deviceRemove!==undefined&&confirm("Xóa hạng mục này khỏi BoQ?")){state.externalDevices.splice(Number(btn.dataset.deviceRemove),1);renderSurveyDevices();surveyChanged();}
+  if(btn.dataset.deviceRemove!==undefined){
+    const index=Number(btn.dataset.deviceRemove),item=state.externalDevices[index];
+    if(!Number.isInteger(index)||!item)return;
+    // Native confirm can be suppressed by embedded browsers. Deletion is reversible
+    // through the existing Undo/Redo controls, including edits still pending debounce.
+    recordHistory();state.externalDevices.splice(index,1);renderSurveyDevices();surveyChanged();recordHistory();saveAuto();
+    notify(`Đã xóa ${item.device_name||"thiết bị"} khỏi báo giá. Bấm ↶ Hoàn tác để khôi phục.`,"ok");
+  }
   if(btn.dataset.photoRemove!==undefined&&confirm("Xóa ảnh và gỡ liên kết ảnh khỏi thiết bị?")){const[photo]=state.survey.surveyPhotos.splice(Number(btn.dataset.photoRemove),1);for(const item of state.externalDevices)item.survey_photos=(item.survey_photos||[]).filter(id=>id!==photo.photo_id);renderSurveyPhotos();renderSurveyDevices();surveyChanged();}
   if(btn.dataset.surveyErrorLink){e.preventDefault();const field=$(btn.dataset.surveyErrorLink),page=field?.closest("[data-survey-page]");if(page){surveyStep=Number(page.dataset.surveyPage);renderSurvey();}field?.focus();field?.scrollIntoView({block:"center"});}
 });
