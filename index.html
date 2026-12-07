@@ -823,6 +823,7 @@
 <script type="module">
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { kitReadOnly, stampDesign, bootKitViewer } from './sales-kit-bridge.js';
 
 /* ============================== Trạng thái ============================== */
 const ROOF_TYPES = [
@@ -2829,6 +2830,7 @@ renderer.domElement.addEventListener("pointermove", (e) => {
 renderer.domElement.addEventListener("pointerleave", clearHover);
 
 renderer.domElement.addEventListener("pointerdown", (e) => {
+  if (kitReadOnly) return;
   setPointer(e);
   raycaster.setFromCamera(pointer, camera);
   pointerDownTime = Date.now();
@@ -2953,6 +2955,7 @@ renderer.domElement.addEventListener("pointermove", (e) => {
   }
 });
 window.addEventListener("pointerup", (e) => {
+  if (kitReadOnly) return;
   if (e && e.pointerId != null) {
     try {
       if (renderer.domElement.hasPointerCapture(e.pointerId)) {
@@ -3663,6 +3666,7 @@ function updateIoButtons() {
 }
 // ---- lưu tự động + bản lưu có tên ----
 function saveAuto() {
+  if (kitReadOnly) return false;
   // F06-live (v1.27): ghi autosave TRƯỚC, chỉ bỏ hash snapshot SAU khi ghi thành công.
   // Nếu storage bị chặn (ghi lỗi) thì giữ lại hash làm bản khôi phục, đừng xóa bản sao
   // duy nhất còn lại. Trả về true/false để boot quyết định có an toàn khi bỏ hash không.
@@ -3874,6 +3878,7 @@ $("delDesignBtn").onclick = deleteDesign;
 $("exportBtn").onclick = exportCSV;
 // phím tắt: Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y hoàn tác-làm lại, Delete xoá chuỗi đang chọn
 window.addEventListener("keydown", (e) => {
+  if (kitReadOnly) return;
   // Tour là modal: chỉ xử lý phím trong dialog, không kích hoạt thao tác nền.
   if ($("tourOverlay") && getComputedStyle($("tourOverlay")).display !== "none") return;
   const tag = (e.target?.tagName || "").toLowerCase();
@@ -4349,7 +4354,7 @@ if ($("tourOverlay")) {
   if (!inIframe) {
     let done = false;
     try { done = localStorage.getItem(TOUR_KEY) === "1"; } catch (e) {}
-    if (!done) setTimeout(tourStart, 900);
+    if (!done && !kitReadOnly) setTimeout(tourStart, 900);
   }
 }
 $("addBtn").onclick = addString;
@@ -4621,6 +4626,8 @@ function prepareBaoGiaPayload() {
 }
 
 const VCC_PRODUCTION_ORIGIN = "https://baogiacvcc.onrender.com";
+let salesKitTransferWindow = null;
+let salesKitTransferBusy = false;
 function isLocalOrigin(origin) {
   try {
     const url = new URL(origin);
@@ -4638,52 +4645,81 @@ function getVccPeerOrigin() {
 }
 function isTrustedVccMessage(event) {
   const trustedSource = (window.parent !== window && event.source === window.parent)
-    || (!!window.opener && !window.opener.closed && event.source === window.opener);
+    || (!!window.opener && !window.opener.closed && event.source === window.opener)
+    || (!!salesKitTransferWindow && event.source === salesKitTransferWindow);
   return !!trustedSource && event.origin === getVccPeerOrigin()
     && event.data?.type === "VCC_REQUEST_3D_DATA"
     && (event.data.schemaVersion == null || Number(event.data.schemaVersion) === 1);
 }
 
 // Chuyển dữ liệu sang Báo Giá VCC (hỗ trợ cả iframe embedded, window.opener và mở tab mới)
-function handleTransferToBaoGia() {
-  if (!ensureObstacleGeometryValid()) return;
+async function handleTransferToBaoGia() {
+  if (kitReadOnly || salesKitTransferBusy) return false;
+  if (!ensureObstacleGeometryValid()) return false;
   if(!ensureSurveyValid()) return false;
-  const payload = prepareBaoGiaPayload();
   const targetOrigin = getVccPeerOrigin();
-
-  // 1. Nếu đang nhúng trong iframe Studio
-  if (window.parent && window.parent !== window) {
-    window.parent.postMessage(payload, targetOrigin);
-    notify("✓ Đã gửi thiết kế 3D và BOM tới Báo Giá VCC.", "ok");
-    return;
-  }
-
-  // 2. Nếu có tab opener (được mở từ Báo Giá)
-  if (window.opener && !window.opener.closed) {
+  // An opener can be a portal or another app. postMessage to the wrong origin
+  // silently does nothing, so only return to an opener from a VCC launch.
+  const fromVcc = new URLSearchParams(window.location.search).get('from') === 'vcc';
+  let peer = window.parent !== window ? window.parent
+    : fromVcc && window.opener && !window.opener.closed ? window.opener
+    : salesKitTransferWindow && !salesKitTransferWindow.closed ? salesKitTransferWindow : null;
+  if (!peer) {
+    // Open synchronously during the click, before rendering images or hashing.
+    // The receiver requests the complete payload once its listener is ready.
     try {
-      window.opener.postMessage(payload, targetOrigin);
-      window.opener.focus();
-      notify("✓ Đã gửi thiết kế 3D và BOM tới Báo Giá VCC.", "ok");
-      return;
-    } catch (e) {
-      console.warn("Không gửi được qua opener:", e);
+      salesKitTransferWindow = window.open(targetOrigin + '/?from=ve3d&transfer=1#/builder', '_blank');
+    } catch (error) { console.warn('Không mở được Báo Giá VCC:', error); }
+    if (!salesKitTransferWindow) {
+      notify('Trình duyệt chặn mở tab. Cho phép cửa sổ bật lên cho trang này rồi bấm chuyển lại.', 'warn');
+      return false;
     }
+    notify('Đã mở Báo Giá VCC. Đang chờ ứng dụng nhận thiết kế 3D và BOM…', 'ok');
+    return true;
   }
+  if (peer !== window.parent) { try { peer.focus(); } catch { /* focus can be restricted */ } }
+  return sendBaoGiaPayload(peer, targetOrigin);
+}
 
-  // 3. Mở tab mới mang theo URL đầy đủ tham số
-  const url=getBaoGiaUrl(payload);if(!url) return false;
-  if(state.survey && new URL(url).searchParams.get("snapshotsOmitted")==="1" && !confirm("URL không chứa đủ 5 ảnh render do quá dài. Số đo, thiết bị và ảnh khảo sát vẫn được giữ. Tiếp tục gửi thiếu ảnh render? Hủy để mở từ VCC và gửi đầy đủ qua kết nối nhúng.")) return false;
-  window.open(url,"_blank");
+async function sendBaoGiaPayload(peer, origin) {
+  if (salesKitTransferBusy) return false;
+  salesKitTransferBusy = true;
+  try {
+    const payload = await stampDesign(prepareBaoGiaPayload());
+    peer.postMessage(payload, origin);
+    notify('✓ Đã gửi thiết kế 3D và BOM tới Báo Giá VCC.', 'ok');
+    return true;
+  } catch (error) {
+    console.warn('Không gửi được thiết kế sang Báo Giá VCC:', error);
+    notify('Chưa gửi được thiết kế 3D. Giữ nguyên bản vẽ; bấm chuyển lại để thử lần nữa.', 'warn');
+    try { peer.postMessage({ type: 'VCC_SOLAR_3D_ERROR', schemaVersion: 1 }, origin); } catch { /* peer closed */ }
+    return false;
+  } finally {
+    salesKitTransferBusy = false;
+  }
 }
 
 // Lắng nghe yêu cầu lấy dữ liệu từ Báo Giá VCC
-window.addEventListener("message", (e) => {
-  if (isTrustedVccMessage(e)) {
-    if(!ensureSurveyValid()) {e.source?.postMessage({type:"VCC_SOLAR_3D_ERROR",schemaVersion:1,errors:validateSurvey().errors},e.origin);return;}
-    const payload = prepareBaoGiaPayload();
-    if (e.source) {
-      e.source.postMessage(payload, e.origin);
+window.addEventListener("message", async (e) => {
+  if (kitReadOnly) return;
+  if (window.parent !== window && e.origin === getVccPeerOrigin() && e.source === window.parent
+    && e.data?.type === 'VCC_PUBLIC_SCENE' && e.data.schemaVersion === 1) {
+    if (applyState(e.data.scene3d)) {
+      refreshAll(); setCameraView('iso'); resize();
+      document.getElementById('hint').textContent = 'Bản chỉ đọc · Thiết kế đã chốt · Kéo để xoay góc nhìn, cuộn để phóng to.';
     }
+    return;
+  }
+  const knownPeer = (window.parent !== window && e.source === window.parent) || (!!window.opener && e.source === window.opener);
+  if (knownPeer && e.origin === getVccPeerOrigin() && e.data?.type === 'VCC_LOAD_3D_SCENE' && e.data.schemaVersion === 1) {
+    if (applyState(e.data.scene3d)) { refreshAll(); notify('Đã khôi phục đúng scene từ báo giá VCC.', 'ok'); }
+    else e.source.postMessage({ type: 'VCC_SOLAR_3D_ERROR', schemaVersion: 1 }, e.origin);
+    return;
+  }
+  if (isTrustedVccMessage(e)) {
+    if (!ensureObstacleGeometryValid()) {e.source?.postMessage({type:"VCC_SOLAR_3D_ERROR",schemaVersion:1},e.origin);return;}
+    if(!ensureSurveyValid()) {e.source?.postMessage({type:"VCC_SOLAR_3D_ERROR",schemaVersion:1,errors:validateSurvey().errors},e.origin);return;}
+    await sendBaoGiaPayload(e.source, e.origin);
   }
 });
 
@@ -4708,6 +4744,11 @@ function getBaoGiaUrl(payload=prepareBaoGiaPayload()) {
   url.searchParams.set("scene3d", payload.scene3d);
   // Keep URL fallback below practical browser length limits; full snapshots use postMessage.
   const snapshotsJson = JSON.stringify(payload.snapshots || []);
+  // Legacy callers get an explicit failure; the UI transfer uses postMessage.
+  if (snapshotsJson.length > 350000 || encodeURIComponent(payload.scene3d || '').length > 65536) {
+    notify('LINK_LONG: Dữ liệu cần gửi qua kết nối Studio VCC; không bỏ ảnh hoặc scene.', 'warn');
+    return null;
+  }
   if (snapshotsJson.length <= 350000) url.searchParams.set("snapshots", snapshotsJson);
   else {if(payload.snapshot && payload.snapshot.length<=350000) url.searchParams.set("snapshot",payload.snapshot);url.searchParams.set("snapshotsOmitted","1");}
   if (state.customerInfo?.name) url.searchParams.set("c_name", state.customerInfo.name);
@@ -4885,6 +4926,26 @@ function renderSnapshotCanvas(customLabel) {
   return out;
 }
 
+const SALES_KIT_SNAPSHOT_LIMIT = 350_000;
+function salesKitSnapshotDataUrl(source, role) {
+  const minimumWidth = role === "snap_iso" ? 1200 : 1000;
+  const originalWidth = source.width, originalHeight = source.height;
+  let width = originalWidth;
+  while (true) {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = Math.max(1, Math.round(originalHeight * width / originalWidth));
+    canvas.getContext("2d").drawImage(source, 0, 0, canvas.width, canvas.height);
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+    if (dataUrl.length <= SALES_KIT_SNAPSHOT_LIMIT) return dataUrl;
+    if (width <= minimumWidth) {
+      notify(`${role}: ảnh sau nén vẫn vượt 350 KB; VCC sẽ chặn chốt để không phát hành ảnh quá giới hạn.`, "warn");
+      return dataUrl;
+    }
+    width = Math.max(minimumWidth, Math.floor(width * 0.85));
+  }
+}
+
 // Chụp ảnh độ phân giải cao cho một góc camera cụ thể
 function captureSnapshotForView(viewType, customTitle) {
   const hidden = [];
@@ -4944,7 +5005,8 @@ function captureSnapshotForView(viewType, customTitle) {
   controls.update();
   renderer.render(scene, camera);
 
-  return out.toDataURL("image/jpeg", 0.82);
+  const role = viewType === "iso" ? "snap_iso" : `snap_${viewType}`;
+  return salesKitSnapshotDataUrl(out, role);
 }
 
 // K6 (phase 1): BẢN VẼ MẶT BẰNG 2D — camera chính trực (orthographic) nhìn từ trên
@@ -5126,9 +5188,15 @@ function renderPlanCanvas() {
 function captureStandardSnapshots() {
   if (getObstacleGeometryWarnings().length) return [];
   const snaps = [];
+  const previousSize = renderer.getSize(new THREE.Vector2());
+  const previousRatio = renderer.getPixelRatio();
+  const previousAspect = camera.aspect;
   try {
+    // Render at source resolution, including on a narrow mobile viewport.
+    renderer.setPixelRatio(1); renderer.setSize(1600, 1100, false);
+    camera.aspect = 1600 / 1100; camera.updateProjectionMatrix();
     // 1. Góc nhìn phối cảnh 3D thực tế
-    const snap1 = captureSnapshotForView("current", "1. Phối Cảnh Toàn Cảnh 3D");
+    const snap1 = captureSnapshotForView("iso", "1. Phối Cảnh Toàn Cảnh 3D");
     snaps.push({
       id: "snap_iso",
       title: "1. Phối Cảnh Toàn Cảnh 3D",
@@ -5155,13 +5223,13 @@ function captureStandardSnapshots() {
     });
 
     // 4. Góc nghiêng cận cảnh chi tiết khung giàn & tum thang
-    const snap4 = captureSnapshotForView("detail", "4. Chi Tiết Kết Cấu Khung Giàn Sắt Thép");
+    if (state.mount === 'khungsat') { const snap4 = captureSnapshotForView("detail", "4. Chi Tiết Kết Cấu Khung Giàn Sắt Thép");
     snaps.push({
       id: "snap_detail",
       title: "4. Kết Cấu Khung Giàn & Tum Thang",
       desc: "Chi tiết khung sắt, dầm xà gồ, cột trụ và độ che bóng",
       dataUrl: snap4
-    });
+    }); }
 
     // 5. Bản vẽ mặt bằng K6 (kích thước nhà + thước tỷ lệ + hướng nhà)
     const snapPlan = renderPlanCanvas();
@@ -5169,10 +5237,13 @@ function captureStandardSnapshots() {
       id: "snap_plan",
       title: "5. Bản Vẽ Mặt Bằng Bố Trí",
       desc: "Bản vẽ 2D kích thước nhà, hướng nhà và thước tỷ lệ",
-      dataUrl: snapPlan.toDataURL("image/jpeg", 0.88)
+      dataUrl: salesKitSnapshotDataUrl(snapPlan, "snap_plan")
     });
   } catch (e) {
     console.warn("Lỗi tạo bộ snapshots:", e);
+  } finally {
+    renderer.setPixelRatio(previousRatio); renderer.setSize(previousSize.x, previousSize.y, false);
+    camera.aspect = previousAspect; camera.updateProjectionMatrix(); renderer.render(scene, camera);
   }
   return snaps;
 }
@@ -5894,7 +5965,11 @@ buildHouse();
 refreshAll();
 updateCustomFields();
 /* khôi phục phiên làm việc: ưu tiên tham số URL từ Báo Giá VCC -> link chia sẻ (#d=...) -> bản tự động lưu */
-(function boot() {
+(async function boot() {
+  if (kitReadOnly) {
+    await bootKitViewer({ origin: getVccPeerOrigin(), apply: applyState, refresh: refreshAll, camera: setCameraView, resize, notify });
+    return;
+  }
   let restored = false;
 
   // 1. Kiểm tra tham số truyền từ Báo Giá VCC (baogiacvcc.onrender.com) hoặc URL
@@ -6072,6 +6147,8 @@ updateCustomFields();
   // v1.28 tồn dư 2: boot đã đọc xong mọi nguồn khôi phục (VCC -> #d= -> autosave) —
   // từ đây saveAuto() mới được bỏ hash (sau khi autosave đã lưu bền).
   bootDone = true;
+  const peer = window.parent !== window ? window.parent : window.opener;
+  if (peer) peer.postMessage({ type: 'VCC_3D_READY', schemaVersion: 1 }, getVccPeerOrigin());
   recordHistory();
   renderDesigns();
   updateIoButtons();

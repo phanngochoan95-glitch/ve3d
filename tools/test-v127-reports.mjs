@@ -133,11 +133,14 @@ try {
     const payload = await evaluate(function () {
       const p = window.__solar.prepareBaoGiaPayload();
       return { panels: p.panels, gross: p.preShadeMonthlyKwh, shade: p.shadingLossPct,
+        mount: p.mount, roles: p.snapshots.map(s => s.id),
         snapshots: p.snapshots.length, validImages: p.snapshots.every(s => /^data:image\//.test(s.dataUrl)), geometryValid: p.geometryValid };
     });
+    const requiredRoles = ['snap_iso', 'snap_top', 'snap_front', 'snap_plan'];
+    if (payload.mount === 'khungsat') requiredRoles.push('snap_detail');
     check('B1 VCC payload preserves separate gross energy, shade indicator and valid snapshots',
       payload.geometryValid && payload.panels === facts.panels && payload.gross === facts.gross && payload.shade === facts.shade
-      && payload.snapshots >= 5 && payload.validImages, payload);
+      && payload.snapshots === requiredRoles.length && requiredRoles.every(role => payload.roles.includes(role)) && payload.validImages, payload);
   });
   await run('Removing shade clears output without changing gross energy', async () => {
     const next = await evaluate(function () {
