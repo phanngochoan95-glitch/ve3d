@@ -298,6 +298,11 @@
   #surveyField label {display:block;font-size:12px;margin:8px 0 4px}
   #surveyField input:not([type=checkbox]),#surveyField textarea,#surveyField select {width:100%;min-width:0;min-height:42px;box-sizing:border-box;padding:9px;border:1px solid var(--border);border-radius:var(--radius-sm);font:inherit;font-size:13px;background:#fff;color:var(--ink-primary)}
   #surveyField [aria-invalid=true] {border:2px solid #b91c1c!important}
+  #panelSpecEditor label {display:block;font-size:12px;line-height:1.5;margin:8px 0 4px}
+  #panelSpecEditor input:not([type=checkbox]),#roofOverhangInput {width:100%;min-width:0;min-height:44px;box-sizing:border-box;padding:9px;border:1px solid var(--border);border-radius:var(--radius-sm);font:inherit;font-size:13px;color:var(--ink-primary);background:var(--surface)}
+  #panelSpecEditor button {min-height:44px;margin:8px 0}
+  #panelSpecSummary {overflow-wrap:anywhere}
+  #roofOverhangInput[aria-invalid=true] {border-color:#b91c1c}
   #surveyField button {min-height:44px;padding:8px 10px;white-space:normal}
   .survey-actions,.survey-steps {display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
   .survey-steps button {flex:1 1 28%;border:1px solid var(--border);border-radius:6px;background:#f5f8fb;color:var(--ink-primary);font:inherit;font-size:12px;cursor:pointer}
@@ -507,10 +512,15 @@
 
       <div class="field">
         <label>Tấm pin</label>
-        <div class="summary" style="margin-top:0">
-          <b>LONGi Hi-MO 7 LR7-72HGD 620M</b> · 2 mặt kính · half-cell<br>
-          144 half-cells (6×24) · bifacial 80±5% · <b>620 Wp/tấm</b>
-        </div>
+        <div class="summary" id="panelSpecSummary" style="margin-top:0"></div>
+        <details id="panelSpecEditor" class="exp-details" style="margin-top:10px">
+          <summary>Thông số tấm theo datasheet</summary>
+          <div id="panelSpecFields" class="survey-grid"></div>
+          <label><input type="checkbox" id="panelBifacialInput"> Tấm hai mặt (bifacial)</label>
+          <label><input type="checkbox" id="panelConfirmedInput"> Đã đối chiếu đầy đủ thông số với datasheet</label>
+          <p id="panelSpecError" class="survey-error" role="alert" tabindex="-1"></p>
+          <button type="button" id="panelSpecApply" class="frame-action">Áp dụng thông số tấm</button>
+        </details>
       </div>
 
       <div class="field" id="slopeField" style="display:none">
@@ -746,11 +756,12 @@
     <div style="border: 1px solid #d6dbe0; border-top: 3px solid #1473e6; border-radius: 8px; padding: 12px; background: #fafbfc;">
       <h3 style="font-size: 13.5px; margin: 0 0 10px; color: #0d47a1;">⚡ CẤU HÌNH HỆ THỐNG</h3>
       <table style="width: 100%; font-size: 12.5px; border-collapse: collapse;">
-        <tr><td style="color:#666; padding: 3px 0;">Model tấm pin:</td><td style="font-weight:600; text-align:right">LONGi Hi-MO 7 620M</td></tr>
+        <tr><td style="color:#666; padding: 3px 0;">Model tấm pin:</td><td style="font-weight:600; text-align:right" id="pPanelModel">LONGi Hi-MO 7 620M</td></tr>
         <tr><td style="color:#666; padding: 3px 0;">Tổng số tấm pin:</td><td style="font-weight:600; text-align:right; color:#0d47a1" id="pTotalPanels">-</td></tr>
         <tr><td style="color:#666; padding: 3px 0;">Tổng công suất:</td><td style="font-weight:700; text-align:right; color:#d9534f; font-size:14px" id="pTotalKw">-</td></tr>
         <tr><td style="color:#666; padding: 3px 0;">Sản lượng ước tính:</td><td style="font-weight:700; text-align:right; color:#2e7d32" id="pMonthlyYield">-</td></tr>
         <tr><td style="color:#666; padding: 3px 0;">Tổng số chuỗi (string):</td><td style="font-weight:600; text-align:right" id="pTotalStrings">-</td></tr>
+        <tr><td>Che bóng năm (ước tính):</td><td id="pAnnualShade" style="text-align:right;font-size:11px">-</td></tr>
       </table>
     </div>
   </div>
@@ -833,10 +844,11 @@ const ROOF_TYPES = [
   { v: "bang",    label: "Mái bằng" },
   { v: "hai_doc_bang", label: "Mái 2 dốc + bằng" },
 ];
-const PANEL_WATT = 620; // LONGi Hi-MO 7 LR7-72HGD 620M — Wp/tấm dùng tính công suất
+const DEFAULT_PANEL_SPEC = Object.freeze({brand:"LONGi",model:"LR7-72HGD-620M",watt_wp:620,length_mm:2382,width_mm:1134,voc_v:52.66,vmp_v:44.33,bifacial:true,confirmed:true});
 const DEFAULTS = {
   roofType: "ton", houseW: 9, houseL: 11, mount: "apmai",
-  panelLmm: 2382, panelWmm: 1134, newCount: 9, slopeKey: null, houseAngle: 0,
+  panelLmm: 2382, panelWmm: 1134, panelSpec: null, panelSpecDraft: null, roofOverhang_m: null, roofOverhangDraft: null,
+  newCount: 9, slopeKey: null, houseAngle: 0,
   roofAngle: 26, midFlatPct: 40, wallH: 3.0, ridgePct: 50, dirChoice: "doc",
   hour: 12, edgeMargin: 0.22, // khoảng cách chừa từ mép mái (m) — chỉnh được bằng slider
   rackH: 0.4,       // chiều cao khung sắt (m) — 0.2 đến 2.5 m
@@ -871,6 +883,35 @@ const state = {
 };
 let surveyReady=false, surveyStep=0, surveyFaceSignature="", surveyLoadingPhoto=false;
 let slopes = []; // rebuilt với house: {key,label,origin,u,v,n,uLen,vLen,uHalfAt(v),mesh}
+
+function getPanelSpec() {
+  return {...DEFAULT_PANEL_SPEC,...state.panelSpec,length_mm:state.panelLmm,width_mm:state.panelWmm,voc_v:state.panelVoc,vmp_v:state.panelVmp};
+}
+function panelName() {const p=getPanelSpec();return p.brand+" "+p.model;}
+function roofOverhang() {return state.roofOverhang_m ?? (state.roofType==="bang" ? .15 : .4);}
+function panelSpecProblem(p) {
+  if(!p||typeof p!=="object"||Array.isArray(p))return "Nhập đủ thông số tấm theo datasheet.";
+  for(const [key,lo,hi] of [["watt_wp",100,1000],["length_mm",100,4000],["width_mm",100,4000],["voc_v",1,120],["vmp_v",1,120]]) {
+    if(typeof p[key]!=="number"||!Number.isFinite(p[key])||p[key]<lo||p[key]>hi)return ({watt_wp:"Công suất (Wp)",length_mm:"Chiều dài (mm)",width_mm:"Chiều rộng (mm)",voc_v:"Voc (V)",vmp_v:"Vmp (V)"})[key]+": thiếu hoặc ngoài giới hạn.";
+  }
+  if(p.vmp_v>p.voc_v)return "Vmp phải ≤ Voc.";
+  if(!surveyText(p.brand).trim()||!surveyText(p.model).trim()||typeof p.bifacial!=="boolean"||p.confirmed!==true)return "Ghi hãng/model và xác nhận đủ thông số theo datasheet.";
+  return "";
+}
+function renderPanelSpec() {
+  const p=getPanelSpec();
+  $("panelSpecSummary").textContent=panelName()+" · "+p.watt_wp+" Wp/tấm · "+p.length_mm+" × "+p.width_mm+" mm";
+  const draft=state.panelSpecDraft||p;
+  document.querySelectorAll("[data-panel-spec]").forEach(el=>{if(document.activeElement!==el)el.value=draft[el.dataset.panelSpec]??"";});
+  $("panelBifacialInput").checked=!!draft.bifacial;
+  $("panelConfirmedInput").checked=draft.confirmed===true;
+  $("panelSpecError").textContent=state.panelSpecDraft?"PANEL_SPEC: "+(panelSpecProblem(draft)||"Thông số mới chưa được áp dụng."):"";
+  if($("roofOverhangInput")){
+    if(document.activeElement!==$("roofOverhangInput"))$("roofOverhangInput").value=state.roofOverhangDraft??state.roofOverhang_m??"";
+    $("roofOverhangError").textContent=state.roofOverhangDraft!==null?"NUM_RANGE: Nhập độ nhô mái từ 0 đến 0,8 m.":"";
+    $("roofOverhangInput").setAttribute("aria-invalid",String(state.roofOverhangDraft!==null));
+  }
+}
 
 /* ============================== Khung cảnh ============================== */
 const wrap = document.getElementById("canvasWrap");
@@ -1205,9 +1246,10 @@ function hipSlopes(W, L, wallH, ridgeRise, over) {
 }
 // Mái bằng: bản nóc phẳng, 1 mặt đặt pin
 function flatSlopes(W, L, wallH) {
+  const over = roofOverhang();
   const slabT = 0.25;
   const mesh = new THREE.Mesh(
-    new THREE.BoxGeometry(W + 0.3, slabT, L + 0.3),
+    new THREE.BoxGeometry(W + 2 * over, slabT, L + 2 * over),
     new THREE.MeshLambertMaterial({ color: 0xb9bec4 })
   );
   mesh.position.y = wallH + slabT / 2;
@@ -1575,13 +1617,13 @@ function buildHouse() {
   const tanA = Math.tan(THREE.MathUtils.degToRad(state.roofAngle));
   let parts;
   if (state.roofType === "ton" || state.roofType === "ngoi") {
-    parts = gableSlopes(W, L, state.wallH, tanA * (W / 2), 0.4, state.ridgePct);
+    parts = gableSlopes(W, L, state.wallH, tanA * (W / 2), roofOverhang(), state.ridgePct);
   } else if (state.roofType === "nhat") {
-    parts = hipSlopes(W, L, state.wallH, tanA * (W / 2), 0.4);
+    parts = hipSlopes(W, L, state.wallH, tanA * (W / 2), roofOverhang());
   } else if (state.roofType === "bang") {
     parts = flatSlopes(W, L, state.wallH + 0.2);
   } else {
-    parts = truncatedGable(W, L, state.wallH, state.roofAngle, state.midFlatPct, state.ridgePct, 0.4);
+    parts = truncatedGable(W, L, state.wallH, state.roofAngle, state.midFlatPct, state.ridgePct, roofOverhang());
   }
 
   // tường
@@ -1792,7 +1834,7 @@ function buildDimLines() {
 function panelDims() {
   return { pL: state.panelLmm / 1000, pW: state.panelWmm / 1000 };
 }
-function kwOf(nPanels) { return nPanels * PANEL_WATT / 1000; }
+function kwOf(nPanels) { return nPanels * getPanelSpec().watt_wp / 1000; }
 function fmtKw(x) { return x.toFixed(2).replace(/\.?0+$/, ""); }
 // số tấm thực tế nằm trên mái (count có thể vượt sức chứa sau khi đổi mái/kích thước)
 function placedPanels(str) {
@@ -3289,13 +3331,18 @@ function estimatedMonthlyKwh(nPanels) {
 function buildReportFacts(nPanels) {
   const panels = Number.isFinite(nPanels) ? nPanels
     : state.strings.reduce((a, s) => a + placedPanels(s), 0);
+  const annual=calcAnnualShading();
+  const grossMonthlyKwh=estimatedMonthlyKwh(panels);
   return {
     panels,
     kwp: kwOf(panels),
     solarFactor: calcSolarFactor(),
     bifacialPct: calcBifacialGainPct(),
     shadePct: calcShadingLossPct(),
-    grossMonthlyKwh: estimatedMonthlyKwh(panels),
+    grossMonthlyKwh,
+    shadingAnnualLoss_pct: annual.lossPct,
+    annualShading: annual,
+    netMonthlyKwh: annual.lossPct===null?null:Math.round(grossMonthlyKwh*(1-annual.lossPct/100)),
     elec: stringElectricalCheck(),
   };
 }
@@ -3340,7 +3387,7 @@ function syncOptTiltBadge() {
 // mái che kín → 0. Giả định albedo ~0.25 (sân thượng bê tông/sơn sáng); giàn càng cao mặt lưng
 // càng nhận nhiều sáng: 0.4m→3% · 0.6m→5% · 1.0m→8% · ≥1.25m→10% (trần ngành ~5–12%).
 function calcBifacialGainPct() {
-  if (state.mount !== "khungsat") return 0;
+  if (state.mount !== "khungsat" || !getPanelSpec().bifacial) return 0;
   const curve = THREE.MathUtils.clamp(Math.round((state.rackH ?? 0.4) * 8), 0, 10);
   let flat = 0, all = 0;
   for (const s of state.strings) {
@@ -3373,6 +3420,7 @@ function renderSummary() {
     html += ` · <span style="font-weight:700;color:#1b7a4b;background:#eafaf1;padding:1px 6px;border-radius:6px;border:1px solid #8fd9b0">≈ ${monthlyKwh.toLocaleString("vi-VN")} kWh/tháng (trước che bóng)</span>`;
     html += ` · <span style="font-size:11px;font-weight:600;color:#0369a1;background:#f0f9ff;padding:1px 6px;border-radius:6px;border:1px solid #bae6fd">Đón nắng: ${(solarFactor * 100).toFixed(0)}%</span>`;
     if (bif > 0) html += ` · <span style="font-size:11px;font-weight:700;color:#065f46;background:#ecfdf5;padding:1px 6px;border-radius:6px;border:1px solid #a7f3d0">☀ Bifacial +${bif}%</span>`;
+    html += `<div style="font-size:11px;margin-top:5px">Che bóng năm ước tính: ~${facts.shadingAnnualLoss_pct}%${facts.annualShading.capped?" (đạt ngưỡng 60%)":""} · ≈ ${facts.netMonthlyKwh.toLocaleString("vi-VN")} kWh/tháng quy đổi sau che bóng. ${facts.annualShading.latitudeSource==="default"?"Chưa có GPS: dùng vĩ độ 16,3°. ":""}Chỉ xét vật cản trong mô hình; giả định trực xạ 80%, tán xạ 20%, chưa có dữ liệu thời tiết. VCC tính sản lượng chính thức.</div>`;
     const shadePct = facts.shadePct;
     if (shadePct > 0) html += ` · <span style="font-size:11px;font-weight:600;color:#7c2d12;background:#fff7ed;padding:1px 6px;border-radius:6px;border:1px solid #fed7aa">Che bóng (đông chí): ~${shadePct}% — chưa trừ vào sản lượng</span>`;
     if (!elec.overV.length && !elec.underV.length) html += ` · <span style="font-size:11px;font-weight:600;color:#166534;background:#f0fdf4;padding:1px 6px;border-radius:6px;border:1px solid #bbf7d0">⚡ Điện chuỗi ✓ Voc lạnh ≤ ${state.mpptMax ?? 850} V</span>`;
@@ -3389,7 +3437,7 @@ function renderSummary() {
   // Mục tiêu kWp (khách chốt ở ô "Công suất (kWp)") — đạt/thiếu hiển thị ngay để không hụt công suất khi báo giá
   const tgt = (Number.isFinite(+state.targetKwp) && +state.targetKwp > 0) ? +state.targetKwp : null;
   if (tgt) {
-    const needPanels = Math.ceil(tgt * 1000 / PANEL_WATT);
+    const needPanels = Math.ceil(tgt * 1000 / getPanelSpec().watt_wp);
     if (nPanels === 0) {
       html += `<br>🎯 Mục tiêu <b>${fmtKw(tgt)} kWp</b> (~${needPanels} tấm) — bấm <b>⚡ Xếp tự động</b> hoặc Thêm chuỗi`;
     } else if (totalKw + 0.04 < tgt) {
@@ -3441,6 +3489,7 @@ function renderSummary() {
     : "Kéo để xoay góc nhìn · Chụm 2 ngón để zoom";
 }
 function refreshAll() {
+  renderPanelSpec();
   if(state.survey) rebuildStringGroups();
   renderSurvey();
   renderStringList();
@@ -3467,6 +3516,9 @@ function clampNum(v, lo, hi, dflt) {
 function collectState() {
   return {
     v: 1,
+    panelSpec: state.panelSpec ? {...getPanelSpec()} : null,
+    panelSpecDraft: state.panelSpecDraft ? {...state.panelSpecDraft} : null,
+    panelLmm: state.panelLmm, panelWmm: state.panelWmm, roofOverhang_m: state.roofOverhang_m, roofOverhangDraft: state.roofOverhangDraft,
     ...collectSurveyState(),
     roofType: state.roofType, houseW: state.houseW, houseL: state.houseL, mount: state.mount,
     roofAngle: state.roofAngle, midFlatPct: state.midFlatPct, wallH: state.wallH, ridgePct: state.ridgePct,
@@ -3502,6 +3554,12 @@ function applyState(d) {
   if(!extension.ok) {notify(extension.message,"warn");return false;}
   state.survey=extension.survey;state.externalDevices=extension.externalDevices;state.boqPanel=extension.boqPanel;
   state.customerInfo=null;
+  state.panelSpec=d.panelSpec ? {...d.panelSpec} : null;
+  state.panelSpecDraft=d.panelSpecDraft ? {...d.panelSpecDraft} : null;
+  state.panelLmm=d.panelSpec?.length_mm ?? d.panelLmm ?? DEFAULTS.panelLmm;
+  state.panelWmm=d.panelSpec?.width_mm ?? d.panelWmm ?? DEFAULTS.panelWmm;
+  state.roofOverhang_m=d.roofOverhang_m==null?null:Number(d.roofOverhang_m);
+  state.roofOverhangDraft=d.roofOverhangDraft==null?null:String(d.roofOverhangDraft).slice(0,100);
   const validKeys = new Set(["trai", "phai", "bang", "bang-giua"]);
   state.roofType = ROOF_TYPES.some(t => t.v === d.roofType) ? d.roofType : "ton";
   state.houseW = clampNum(d.houseW, 4, 30, 9);
@@ -3529,8 +3587,8 @@ function applyState(d) {
   state.bonNuocX = (d.bonNuocX != null && Number.isFinite(Number(d.bonNuocX))) ? Number(d.bonNuocX) : null;
   state.bonNuocZ = (d.bonNuocZ != null && Number.isFinite(Number(d.bonNuocZ))) ? Number(d.bonNuocZ) : null;
   state.showSetback = !!d.showSetback;
-  state.panelVoc = clampNum(d.panelVoc, 1, 120, 52.66);
-  state.panelVmp = clampNum(d.panelVmp, 1, 120, 44.33);
+  state.panelVoc = clampNum(d.panelSpec?.voc_v ?? d.panelVoc, 1, 120, 52.66);
+  state.panelVmp = clampNum(d.panelSpec?.vmp_v ?? d.panelVmp, 1, 120, 44.33);
   state.mpptMin = clampNum(d.mpptMin, 0, 1500, 150);
   state.mpptMax = clampNum(d.mpptMax, 0, 1500, 850);
   // Khi nhập cả cặp không có trường vừa chỉnh: giữ hai đầu và sắp đúng cửa sổ MPPT.
@@ -3585,7 +3643,7 @@ function updateDirBtnActive() {
 function syncTargetKwpFromCount() {
   const kwpInput = $("targetKwpInput");
   const hasTarget = Number.isFinite(+state.targetKwp) && +state.targetKwp > 0;
-  if (kwpInput) kwpInput.value = hasTarget ? (+state.targetKwp).toFixed(2) : (state.newCount * PANEL_WATT / 1000).toFixed(2);
+  if (kwpInput) kwpInput.value = hasTarget ? (+state.targetKwp).toFixed(2) : (state.newCount * getPanelSpec().watt_wp / 1000).toFixed(2);
   // P3-2 (đánh giá V4): khi có mục tiêu, ô phải HIỆN mục tiêu (không bị +/− số tấm ghi đè) + nhãn đổi tên
   const lbl = document.getElementById("kwpInputLabel");
   if (lbl) lbl.textContent = hasTarget ? "Mục tiêu (kWp):" : "Công suất (kWp):";
@@ -3822,6 +3880,8 @@ function exportCSV() {
   push(["Cách lắp", mountText]);
   push(["Hướng nhà (độ)", state.houseAngle]);
   push(["Khoảng cách mép mái (m)", state.edgeMargin]);
+  push(["Độ nhô mái (m)",roofOverhang()]);
+  push(["Tấm pin",panelName(),getPanelSpec().watt_wp+" Wp",state.panelLmm+" × "+state.panelWmm+" mm"]);
   push([]);
   push(["Chuỗi", "Mái", "Số tấm", "Hướng tấm", "Xoay (độ)", "Công suất (kWp)"]);
   for (const s of state.strings) {
@@ -3836,6 +3896,9 @@ function exportCSV() {
   const sf = facts.solarFactor;
   push(["Sản lượng dự kiến (TRƯỚC che bóng)", `${facts.grossMonthlyKwh} kWh/tháng (Đón quang năng ${(sf * 100).toFixed(0)}%)`]);
   push(["Suy hao che bóng (chỉ báo)", facts.shadePct > 0 ? `~${facts.shadePct}% (quét quỹ đạo 6-18h ngày đông chí, trọng số năng lượng) — CHƯA trừ vào sản lượng; VCC tính theo bảng 63 tỉnh` : "Không có vật cản"]);
+  push(["Che bóng năm ước tính (%)",facts.shadingAnnualLoss_pct??"Chưa bố trí pin"]);
+  push(["Sản lượng sau che bóng năm ước tính (kWh/tháng quy đổi)",facts.netMonthlyKwh??""]);
+  push(["Phương pháp che bóng năm",JSON.stringify(facts.annualShading)]);
   const bifCsv = facts.bifacialPct;
   push(["Bifacial gain", bifCsv > 0 ? `+${bifCsv}% (khung mái bằng ${state.rackH ?? 0.4} m, albedo ~0.25)` : "Không áp dụng (áp mái / mặt lưng bị che)"]);
   const elec = facts.elec;
@@ -4115,6 +4178,7 @@ for (const { id, key, def } of elecInputs) {
       if (key === "mpptMin") state.mpptMax = state.mpptMin;
       else if (key === "mpptMax") state.mpptMin = state.mpptMax;
     }
+    if(state.panelSpec){state.panelSpecDraft={...getPanelSpec(),confirmed:false};}
     syncElecControls();
     refreshAll();
     scheduleHistory();
@@ -4256,7 +4320,7 @@ if ($("targetKwpInput")) {
   $("targetKwpInput").addEventListener("change", () => {
     const kwp = Math.max(0.6, parseFloat($("targetKwpInput").value) || 5.0);
     state.targetKwp = kwp; // mỗi lần chốt số kWp ở ô này = khách tuyên bố mục tiêu — thiếu chỗ sẽ cảnh báo shortfall
-    state.newCount = THREE.MathUtils.clamp(Math.round(kwp * 1000 / PANEL_WATT), 1, 60);
+    state.newCount = THREE.MathUtils.clamp(Math.round(kwp * 1000 / getPanelSpec().watt_wp), 1, 60);
     $("countInput").value = state.newCount;
     syncTargetKwpFromCount();
     renderSummary();
@@ -4566,6 +4630,62 @@ function calcShadingLossPct() {
   return val;
 }
 
+// Annual screening estimate, independent of the legacy winter-solstice indicator.
+// NOAA declination: https://gml.noaa.gov/grad/solcalc/solareqns.PDF
+// Local solar time; x=east, y=up, -z=north. No weather/yield database is assumed.
+function annualSunDirection(day,hour,latitude) {
+  const g=2*Math.PI*(day-1)/365;
+  const dec=.006918-.399912*Math.cos(g)+.070257*Math.sin(g)-.006758*Math.cos(2*g)+.000907*Math.sin(2*g)-.002697*Math.cos(3*g)+.00148*Math.sin(3*g);
+  const lat=THREE.MathUtils.degToRad(latitude),ha=THREE.MathUtils.degToRad(15*(hour-12));
+  return new THREE.Vector3(-Math.cos(dec)*Math.sin(ha),Math.sin(lat)*Math.sin(dec)+Math.cos(lat)*Math.cos(dec)*Math.cos(ha),-(Math.cos(lat)*Math.sin(dec)-Math.sin(lat)*Math.cos(dec)*Math.cos(ha)));
+}
+let annualShadeCache={sig:"",value:null};
+function calcAnnualShading() {
+  const sig=shadingSignature();
+  if(annualShadeCache.sig===sig)return annualShadeCache.value;
+  const measuredLat=surveyNumber(state.survey?.surveyLocation?.lat);
+  const latitude=measuredLat!==null&&Math.abs(measuredLat)<=90?measuredLat:16.3;
+  const obstacles=[];
+  if(tumMeshGroup)obstacles.push(tumMeshGroup);
+  if(bonNuocGroup)obstacles.push(bonNuocGroup);
+  houseGroup.traverse(o=>{if(o.userData?.isTuongBao)obstacles.push(o);});
+  houseGroup.updateMatrixWorld(true);
+  let blocked=0,total=0,samplePanels=0;
+  const days=[31,28,31,30,31,30,31,31,30,31,30,31],ray=new THREE.Raycaster();
+  for(const str of state.strings){
+    if(str.constraintInvalid)continue;
+    const meshes=[];
+    str.group?.traverse(o=>{if(o.isMesh&&Number.isInteger(o.userData.slotIndex)&&!o.userData.isDisabled)meshes.push(o);});
+    if(!meshes.length)continue;
+    samplePanels+=meshes.length;
+    if(!obstacles.length)continue;
+    const count=Math.min(meshes.length,5);
+    for(let k=0;k<count;k++){
+      const mesh=meshes[Math.floor((k+.5)*meshes.length/count)];
+      const normal=new THREE.Vector3(0,0,1).applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld));
+      const origin=mesh.localToWorld(new THREE.Vector3(0,0,.03));
+      let day=15;
+      for(const monthDays of days){
+        for(let hour=.5;hour<24;hour++){
+          const direction=annualSunDirection(day,hour,latitude);
+          if(direction.y<=0)continue;
+          const incidence=Math.max(0,normal.dot(direction));
+          if(!incidence)continue;
+          const weight=monthDays*incidence*Math.exp(-.14/Math.max(.05,direction.y))*meshes.length/count;
+          total+=weight;ray.set(origin,direction);
+          if(ray.intersectObjects(obstacles,true).length)blocked+=weight;
+        }
+        day+=monthDays;
+      }
+    }
+  }
+  // Screening assumption: diffuse light contributes 20% and remains unshaded.
+  // Cap the published loss to the spec's 0–60% domain; expose saturation separately.
+  const rawLossPct=total?blocked/total*80:0;
+  const value={lossPct:samplePanels?Math.min(60,Math.round(rawLossPct*10)/10):null,rawLossPct:Math.round(rawLossPct*10)/10,capped:rawLossPct>60,latitude,latitudeSource:measuredLat!==null&&Math.abs(measuredLat)<=90?"survey":"default",method:"monthly-clear-sky-direct-v1",representativeDays:12,diffuseFraction:.2,scope:"tum,water-tank,parapet",weatherData:false};
+  annualShadeCache={sig,value};return value;
+}
+
 // Chuẩn bị toàn bộ dữ liệu 3D (kWp, số tấm, BOM sắt thép, ảnh 3D snapshot, scene JSON)
 function prepareBaoGiaPayload() {
   const facts = buildReportFacts();
@@ -4595,7 +4715,8 @@ function prepareBaoGiaPayload() {
     type: "VCC_SOLAR_3D_DATA",
     schemaVersion: 1,
     ...surveyPayload(),
-    geometryValid: getLayoutWarnings().length===0 && obstacleWarnings.length===0 && (!state.survey || validateSurvey().ok),
+    geometryValid: getLayoutWarnings().length===0 && obstacleWarnings.length===0 && validateSurvey().ok,
+    panelSpec: {...getPanelSpec()}, roofOverhang_m: roofOverhang(),
     geometryWarnings: obstacleWarnings.map(w => w.reason),
     kwp: Number(kwp.toFixed(2)),
     panels: placed,
@@ -4614,6 +4735,9 @@ function prepareBaoGiaPayload() {
     solarFactorPct: Math.round(facts.solarFactor * 100), // hệ số đón nắng theo hướng×nghiêng — VCC dùng đối chiếu (nguồn sự thật sản lượng là bảng 63 tỉnh bên VCC)
     bifacialGainPct: facts.bifacialPct, // #2: +% mặt lưng tấm 2 mặt kính (khung mái bằng) — VCC tự quyết định có nhân vào sản lượng hay không
     shadingLossPct: facts.shadePct, // chỉ báo đông chí — VCC tự quyết, không trừ thẳng vào sản lượng năm
+    shadingAnnualLoss_pct: facts.shadingAnnualLoss_pct,
+    annualShading: {...facts.annualShading},
+    estimatedNetMonthlyKwh: facts.netMonthlyKwh,
     preShadeMonthlyKwh: facts.grossMonthlyKwh, // CALC-1: kWh trước che bóng (đã ghi nhãn rõ ở mọi đầu ra)
     stringVocMaxV: facts.elec.worstV ? Math.round(facts.elec.worstV) : null,
     mpptMin: state.mpptMin ?? 150,
@@ -5443,6 +5567,8 @@ function exportPDF() {
   const facts = buildReportFacts(totalPanels);
   const sf = facts.solarFactor;
   const bifPdf = facts.bifacialPct;
+  $("pAnnualShade").textContent=facts.shadingAnnualLoss_pct===null?"Chưa bố trí pin":`~${facts.shadingAnnualLoss_pct}% · ≈ ${facts.netMonthlyKwh} kWh/tháng quy đổi sau bóng; ước tính 12 tháng, chưa có thời tiết, chỉ vật cản trong 3D; vĩ độ ${facts.annualShading.latitude}°${facts.annualShading.latitudeSource==="default"?" mặc định":" khảo sát"}${facts.annualShading.capped?"; đạt ngưỡng 60%":""}`;
+  $("pPanelModel").textContent = panelName()+" · "+getPanelSpec().watt_wp+" Wp";
   $("pMonthlyYield").textContent = `≈ ${facts.grossMonthlyKwh.toLocaleString("vi-VN")} kWh/tháng (trước che bóng · Đón quang năng: ${(sf * 100).toFixed(0)}%${bifPdf > 0 ? ` · Bifacial +${bifPdf}%` : ""})`;
   if ($("pBifacialRow")) $("pBifacialRow").style.display = bifPdf > 0 ? "" : "none";
   if ($("pBifacialNote")) $("pBifacialNote").textContent = bifPdf > 0 ? `+${bifPdf}% (albedo ~0.25, giàn ${state.rackH ?? 0.4} m)` : "—";
@@ -5569,6 +5695,10 @@ $("backdrop").onclick = () => $("app").classList.remove("panel-open");
 
 
 /* Survey v1: optional, isolated from legacy scenes. Raw measurements never replace valid geometry by coercion. */
+// The 16 spec rules are public and stable. Additional schema/BoQ errors remain supported.
+const VALIDATION_RULES=Object.freeze({
+  NUM_FINITE:"block",NUM_RANGE:"clamp-with-notice",ROOF_MIN:"block",ROOF_FIT:"block",STR_GEOMETRY:"block",VOC_HIGH:"block",VMP_LOW:"block",NORTH_TARGET:"warning",SHADE_HIGH:"warning",MISS_ROOF:"block",MISS_PHOTO:"block",MISS_LOCATION:"block",MISS_ROOF_CONDITION:"block",PANEL_SPEC:"block",LINK_BAD:"warning",LINK_LONG:"warning"
+});
 const SURVEY_FACES=["trai","phai","bang","bang-giua"];
 const SURVEY_PLACES={trong_nha:"Trong nhà",ngoai_troi:"Ngoài trời",san_thuong:"Sân thượng"};
 const SURVEY_REASONS=["không có model 3D","mái không đủ chỗ","vị trí đặc biệt","thiết bị đặt trong nhà"];
@@ -5590,6 +5720,10 @@ function validateImportedScene(source){
   const bad=message=>({ok:false,message});
   if(!source||typeof source!=="object"||Array.isArray(source))return bad("LINK_BAD: Dữ liệu không phải thiết kế.");
   const d={...source},adjustments=[];
+  if(d.panelSpec!=null){const message=panelSpecProblem(d.panelSpec);if(message)return bad("PANEL_SPEC: "+message);d.panelSpec={...d.panelSpec};}
+  if(d.panelSpecDraft!=null&&(typeof d.panelSpecDraft!=="object"||Array.isArray(d.panelSpecDraft)))return bad("PANEL_SPEC: Thông số tấm đang nhập không hợp lệ.");
+  if(d.roofOverhang_m!=null&&(surveyNumber(d.roofOverhang_m)===null||Number(d.roofOverhang_m)<0||Number(d.roofOverhang_m)>.8))return bad("NUM_RANGE: Độ nhô mái phải từ 0 đến 0,8 m.");
+  for(const key of ["panelLmm","panelWmm"])if(d[key]!=null&&(surveyNumber(d[key])===null||Number(d[key])<100||Number(d[key])>4000))return bad("PANEL_SPEC: Kích thước tấm phải từ 100 đến 4.000 mm.");
   const normalize=(obj,key,lo,hi,label,integer=false)=>{
     if(obj[key]===undefined||key==="targetKwp"&&obj[key]===null)return true;
     const n=surveyNumber(obj[key]);if(n===null)return false;
@@ -5652,7 +5786,7 @@ function readSurveyExtension(d){
 function collectSurveyState(){return state.survey?{survey:surveyClone(state.survey),externalDevices:surveyClone(state.externalDevices||[]),boqPanel:surveyClone(state.boqPanel||{reference_unit_price:0})}:{};}
 function getSurveyBoq(){
   const n=state.strings.reduce((a,v)=>a+placedPanels(v),0),price=surveyNumber(state.boqPanel?.reference_unit_price);
-  const roof={item_id:"roof-panels",device_name:"LONGi LR7-72HGD 620M",catalogue_code:"LR7-72HGD-620M",quantity:n,unit:"tấm",reference_unit_price:price??0,in_model_3d:true,item_kind:"panel",installation_note:"Tấm thực sự bố trí hợp lệ trên mái",outside_reason:"",survey_photos:[]};
+  const roof={item_id:"roof-panels",device_name:panelName(),catalogue_code:getPanelSpec().model,quantity:n,unit:"tấm",reference_unit_price:price??0,in_model_3d:true,item_kind:"panel",installation_note:"Tấm thực sự bố trí hợp lệ trên mái",outside_reason:"",survey_photos:[]};
   const items=[roof,...(state.survey?state.externalDevices||[]:[])];
   const total=fn=>items.filter(fn).reduce((sum,v)=>sum+Math.max(0,surveyNumber(v.quantity)??0)*Math.max(0,surveyNumber(v.reference_unit_price)??0),0),grouped=new Map();
   for(const item of items){const key=JSON.stringify([item.catalogue_code,item.unit]);if(!grouped.has(key))grouped.set(key,{catalogue_code:item.catalogue_code,unit:item.unit,quantity:0});grouped.get(key).quantity+=surveyNumber(item.quantity)??0;}
@@ -5660,7 +5794,9 @@ function getSurveyBoq(){
 }
 function validateSurvey(){
   const errors=[],warnings=[],add=(code,field,message,warn=false)=>(warn?warnings:errors).push({code,field,message});
-  if(!state.survey)return {ok:true,errors,warnings};
+  if(state.roofOverhangDraft!==null)add("NUM_RANGE","roofOverhangInput","Độ nhô mái đang nhập chưa hợp lệ; nhập từ 0 đến 0,8 m.");
+  if(state.panelSpecDraft)add("PANEL_SPEC","panelSpecApply","Hoàn tất thông số và xác nhận datasheet, rồi bấm Áp dụng thông số tấm.");
+  if(!state.survey)return {ok:!errors.length,errors,warnings};
   const v=state.survey;
   for(const key of ["houseW","houseL"]){const n=surveyNumber(v.houseMeasurements?.[key]);if(n===null)add("MISS_ROOF","survey-houseMeasurements-"+key,"Nhập số đo nhà thực tế, không dùng giá trị mặc định.");else if(n<4)add("ROOF_MIN","survey-houseMeasurements-"+key,"Mái dưới 4 m. Đo lại hoặc chuyển xử lý riêng.");else if(n>30||Math.abs(n-state[key])>1e-8)add("SURVEY_GEOMETRY","survey-houseMeasurements-"+key,`${key}: số đo ${n} m chưa khớp mô hình ${state[key]} m. Giữ số đo để xử lý.`);}
   for(const warning of getObstacleGeometryWarnings())add("STR_GEOMETRY","tumWRange",warning.reason);
@@ -5704,7 +5840,7 @@ function validateSurvey(){
     if(!surveyText(item.device_name).trim()||!surveyText(item.catalogue_code).trim()||!surveyText(item.unit).trim()||!surveyText(item.installation_note).trim()||!SURVEY_REASONS.includes(item.outside_reason))add("MISS_DEVICE",f,`Thiết bị ${i+1}: bổ sung tên, mã catalogue, đơn vị, vị trí và lý do ngoài mô hình.`);
     if(!(surveyNumber(item.quantity)>0)||(surveyNumber(item.reference_unit_price)??-1)<0||!Number.isFinite(Number(item.quantity)*Number(item.reference_unit_price)))add("NUM_RANGE",f,`Thiết bị ${i+1}: số lượng > 0, đơn giá không âm, thành tiền hữu hạn.`);
     if(item.in_model_3d!==false)add("BOQ_MODEL",f,"Chưa có model phù hợp; không đánh dấu thiết bị có trong 3D.");
-    if(item.item_kind==="panel"||item.catalogue_code==="LR7-72HGD-620M")add("PANEL_RECONCILE",f,"Tấm pin ngoài mô hình: giữ nhu cầu trong nháp; phải bố trí đủ trên mái trước khi chốt/xuất.");
+    if(item.item_kind==="panel"||item.catalogue_code===getPanelSpec().model)add("PANEL_RECONCILE",f,"Tấm pin ngoài mô hình: giữ nhu cầu trong nháp; phải bố trí đủ trên mái trước khi chốt/xuất.");
     if(item.item_kind==="battery"&&!v.batteryLocation)add("MISS_LOCATION","surveyHasBattery","Khai báo vị trí và dung lượng pin lưu trữ.");
     if((item.survey_photos||[]).some(id=>!v.surveyPhotos.some(p=>p.photo_id===id)))add("MISS_PHOTO",f,"Ảnh tham chiếu thiết bị không tồn tại.");
   }
@@ -5756,7 +5892,7 @@ function initSurveyUI(){
       <p class="survey-help">MPPT/Voc/Vmp theo datasheet nhập ở mục Kiểm điện bên dưới. kWh lưu trữ không cộng vào kWp.</p>
     </section>
     <section data-survey-page="3" aria-label="BoQ ngoài mô hình" hidden>
-      <h3 style="font-size:14px">Trên mái — có trong 3D</h3><label for="surveyPanelPrice">Đơn giá tham chiếu tấm LONGi 620 W (₫/tấm)</label><input id="surveyPanelPrice" type="number" min="0" step="any" inputmode="decimal" aria-describedby="surveyPanelPrice-error"><p class="survey-error" id="surveyPanelPrice-error"></p><div id="surveyRoofBoq" class="survey-table-wrap"></div>
+      <h3 style="font-size:14px">Trên mái — có trong 3D</h3><label for="surveyPanelPrice">Đơn giá tham chiếu tấm đang chọn (₫/tấm)</label><input id="surveyPanelPrice" type="number" min="0" step="any" inputmode="decimal" aria-describedby="surveyPanelPrice-error"><p class="survey-error" id="surveyPanelPrice-error"></p><div id="surveyRoofBoq" class="survey-table-wrap"></div>
       <h3 style="font-size:14px">Ngoài mô hình 3D</h3><p class="survey-help">${SURVEY_OUTSIDE_LABEL}. Giá trước thuế/chiết khấu; VCC quyết định giá và áp dụng thuế/chiết khấu chung. Payload đã có BoQ bổ sung; bản VCC đang dùng cần cập nhật tiếp nhận và đối soát, chưa xác minh báo giá thật.</p>
       <div id="surveyExternalBoq" class="survey-table-wrap"></div><div id="surveyDevices"></div><button type="button" class="frame-action" id="surveyAddDevice">Thêm thiết bị ngoài mô hình</button><p id="surveyBoqTotals" class="survey-help" role="status" aria-live="polite"></p>
     </section>
@@ -5822,7 +5958,7 @@ function renderSurveyErrors(focus){
   $("surveyValidationStatus").textContent=result.ok?(state.survey.status==="ready"?"Đã xác nhận khảo sát; xuất/gửi sẽ kiểm tra lại.":"Đủ dữ liệu kiểm tra. Bấm xác nhận trước khi bàn giao."):"Nháp chưa hoàn tất — giữ dữ liệu để sửa; chưa chốt/xuất/gửi báo giá.";
   if(focus){$("surveyField").open=true;$("app").classList.add("panel-open");box.focus();}return result;
 }
-function ensureSurveyValid(){if(!state.survey)return true;rebuildStringGroups();if(surveyLoadingPhoto){notify("Đang xử lý ảnh khảo sát, chờ lưu ảnh xong.","warn");return false;}const result=renderSurveyErrors(true);if(!result.ok){notify("Khảo sát còn lỗi. Bổ sung dữ liệu; bản nháp vẫn được giữ.","warn");return false;}state.survey.riskFlags=result.warnings;if(result.warnings.length)notify(result.warnings.map(v=>v.code+": "+v.message).join(" · "),"warn");return true;}
+function ensureSurveyValid(){if(state.roofOverhangDraft!==null){notify("NUM_RANGE: Kiểm tra và áp dụng lại độ nhô mái.","warn");$("roofOverhangInput").focus();return false;}if(state.panelSpecDraft){$("panelSpecEditor").open=true;$("panelSpecError").focus();notify("PANEL_SPEC: Hoàn tất và áp dụng thông số tấm trước khi xuất/gửi.","warn");return false;}if(!state.survey)return true;rebuildStringGroups();if(surveyLoadingPhoto){notify("Đang xử lý ảnh khảo sát, chờ lưu ảnh xong.","warn");return false;}const result=renderSurveyErrors(true);if(!result.ok){notify("Khảo sát còn lỗi. Bổ sung dữ liệu; bản nháp vẫn được giữ.","warn");return false;}state.survey.riskFlags=result.warnings;if(result.warnings.length)notify(result.warnings.map(v=>v.code+": "+v.message).join(" · "),"warn");return true;}
 function surveyChanged(){if(!state.survey)return;state.survey.status="draft";renderSurvey();scheduleHistory();}
 
 function surveyPayload(){
@@ -5950,6 +6086,35 @@ window.addEventListener("online",()=>setSurveyStorage("Đã có mạng — nháp
 
 
 
+
+// Panel edits remain a persisted draft until the complete datasheet is explicitly applied.
+const panelFields={brand:["Hãng tấm","text"],model:["Model / mã catalogue","text"],watt_wp:["Công suất (Wp)","number"],length_mm:["Chiều dài (mm)","number"],width_mm:["Chiều rộng (mm)","number"],voc_v:["Voc (V)","number"],vmp_v:["Vmp (V)","number"]};
+$("panelSpecFields").innerHTML=Object.entries(panelFields).map(([key,[label,type]])=>`<div><label for="panelSpec-${key}">${label}</label><input id="panelSpec-${key}" data-panel-spec="${key}" type="${type}" ${type==="number"?'step="any" inputmode="decimal"':'maxlength="200"'} aria-describedby="panelSpecError"></div>`).join("");
+$("panelSpecEditor").insertAdjacentHTML("afterend",`<label for="roofOverhangInput">Độ nhô mái khỏi tường (m)</label><input id="roofOverhangInput" type="number" min="0" max="0.8" step="0.01" inputmode="decimal" placeholder="Tự động: mái dốc 0,4 / bằng 0,15" aria-describedby="roofOverhangError"><p id="roofOverhangError" class="survey-error" role="alert"></p>`);
+function readPanelForm(){
+  return Object.fromEntries([...Object.entries(panelFields).map(([key,[,type]])=>[key,type==="number"?surveyNumber($("panelSpec-"+key).value):$("panelSpec-"+key).value.trim()]),["bifacial",$("panelBifacialInput").checked],["confirmed",$("panelConfirmedInput").checked]]);
+}
+$("panelSpecEditor").addEventListener("input",e=>{
+  if(e.target.id!=="panelConfirmedInput")$("panelConfirmedInput").checked=false;
+  state.panelSpecDraft=readPanelForm();renderPanelSpec();if(state.survey)state.survey.status="draft";refreshAll();saveAuto();
+});
+$("panelSpecApply").onclick=()=>{
+  const p=readPanelForm(),message=panelSpecProblem(p);
+  if(message){state.panelSpecDraft=p;renderPanelSpec();$("panelSpecError").focus();saveAuto();return;}
+  if(state.strings.length&&(p.length_mm!==state.panelLmm||p.width_mm!==state.panelWmm)&&!confirm("Đổi kích thước tấm sẽ kiểm tra và xếp lại các chuỗi; số tấm vừa mái có thể giảm. Áp dụng thông số mới?"))return;
+  recordHistory();
+  state.panelSpec={...p};state.panelSpecDraft=null;state.panelLmm=p.length_mm;state.panelWmm=p.width_mm;state.panelVoc=p.voc_v;state.panelVmp=p.vmp_v;
+  if(state.survey)state.survey.status="draft";
+  buildHouse();syncElecControls();syncTargetKwpFromCount();refreshAll();recordHistory();saveAuto();notify("Đã áp dụng tấm "+p.watt_wp+" Wp; kiểm tra lại bố trí và điện chuỗi.","ok");
+};
+$("roofOverhangInput").addEventListener("change",()=>{
+  const el=$("roofOverhangInput"),n=el.value===""?null:surveyNumber(el.value);
+  if(el.value!==""&&(n===null||n<0||n>.8)){state.roofOverhangDraft=el.value;$("roofOverhangError").textContent="NUM_RANGE: Nhập độ nhô mái từ 0 đến 0,8 m.";el.setAttribute("aria-invalid","true");saveAuto();return;}
+  if(state.strings.length&&n!==state.roofOverhang_m&&!confirm("Đổi độ nhô mái sẽ kiểm tra lại sức chứa; số tấm vừa mái có thể giảm. Áp dụng?")){el.value=state.roofOverhang_m??"";return;}
+  recordHistory();state.roofOverhang_m=n;state.roofOverhangDraft=null;el.removeAttribute("aria-invalid");$("roofOverhangError").textContent="";
+  if(state.survey)state.survey.status="draft";
+  buildHouse();refreshAll();recordHistory();saveAuto();
+});
 
 /* ============================== Vòng lặp render ============================== */
 function resize() {
@@ -6090,7 +6255,7 @@ updateCustomFields();
       if (kwpIn && kwpIn > 0 && kwpIn <= 100) state.targetKwp = kwpIn;
       const targetPanels = params.has('panels') 
         ? parseInt(params.get('panels'), 10) 
-        : (kwpIn ? Math.ceil((kwpIn * 1000) / 620) : null);
+        : (kwpIn ? Math.ceil((kwpIn * 1000) / getPanelSpec().watt_wp) : null);
 
       if (targetPanels && targetPanels > 0) {
         state.strings = [];
@@ -6192,7 +6357,7 @@ window.__solar = {
   state, getSlopes: () => slopes, THREE, renderer, scene, camera, controls, houseGroup, stringOrigin,
   layoutSlots, placedPanels, roofCapacity, roofUsed, planPlacement, repackSlope, addString, notify,
   collectState, applyState, undo, redo, exportCSV, exportPDF, setCameraView, cameraPoseFor, shareURL, getBaoGiaUrl,
-  refreshAll, buildHouse, calcSolarFactor, calcBifacialGainPct, checkSetbackViolations, stringElectricalCheck, calcShadingLossPct, sunDirAt, getBonNuocPos, getTumPos, flatRoofY, renderPlanCanvas, captureStandardSnapshots,
+  refreshAll, buildHouse, calcSolarFactor, calcBifacialGainPct, checkSetbackViolations, stringElectricalCheck, calcShadingLossPct, calcAnnualShading, annualSunDirection, getPanelSpec, roofOverhang, VALIDATION_RULES, sunDirAt, getBonNuocPos, getTumPos, flatRoofY, renderPlanCanvas, captureStandardSnapshots,
   calcRackBOM, getLayoutWarnings, getObstacleGeometryWarnings, layoutProjection, insideRoof, collides, isFlatSlope,
   polyAreaM2, pointInPoly, polySlotOK, applyRoofPoly, rebuildPolyOutline, roofPlanAreaM2, getHoverStringId: () => hoverStringId, hoverBoxVisible: () => hoverBox.visible, sunPathGroup: () => sunPathGroup,
   getHistory: () => ({ hist, histIdx }),

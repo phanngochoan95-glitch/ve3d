@@ -1,5 +1,9 @@
 # ve3d — khảo sát hiện trường, phần nền Đợt 1
 
+**Cập nhật 07/12/2026:** phần tấm động, độ nhô mái, ước tính bóng năm và 16 mã
+validation đã được bổ sung; xem [SURVEY_SPEC_GAPS.md](SURVEY_SPEC_GAPS.md).
+Các mục bên dưới ghi lại phạm vi Đợt 1 tại ngày 04/12.
+
 Ngày: 04/12/2026. Nền: `75c5457a62861c461fb3d24fd1f5306650e3a5cc`.
 Worktree: `solar-3d-survey`, nhánh `feat/survey-input-phase1`.
 User chọn phương án B để phát triển riêng. Ngày 04/12/2026 user xác nhận bên main đã xong và yêu cầu đối chiếu, gộp rồi push. Bản khảo sát đã tích hợp với `c5efc1f` (V1.27) theo mục Kiểm chứng tích hợp bên dưới.

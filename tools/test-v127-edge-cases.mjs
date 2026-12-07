@@ -98,8 +98,9 @@ try {
     check('G6 widening strip restores requested tum and validity',repaired.mesh&&repaired.pos.fits===true&&repaired.badCorners===0&&repaired.warning.length===0&&repaired.requested[0]===2.8,repaired);
     await evalJs(scenarioExpression({roofType:'hai_doc_bang',midFlatPct:10,showTumThang:true,tumW:2.8,tumL:3.5,strings:[]},false));
     await evalJs(`(()=>{const e=document.getElementById('tumThangCheck');e.checked=false;e.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`);await frames();
-    const disabled=await evalJs(`(()=>{const S=window.__solar,p=S.prepareBaoGiaPayload();return{show:S.state.showTumThang,valid:p.geometryValid,snapshots:p.snapshots.length,dims:[S.state.tumW,S.state.tumL],warnings:S.getObstacleGeometryWarnings?.()||[]};})()`);
-    check('G7 disabling tum restores normal payload without losing dimensions',!disabled.show&&disabled.valid&&disabled.snapshots>=5&&disabled.dims[0]===2.8&&disabled.warnings.length===0,disabled);
+    const disabled=await evalJs(`(()=>{const S=window.__solar,p=S.prepareBaoGiaPayload();return{show:S.state.showTumThang,valid:p.geometryValid,snapshotIds:p.snapshots.map(s=>s.id),mount:S.state.mount,dims:[S.state.tumW,S.state.tumL],warnings:S.getObstacleGeometryWarnings?.()||[]};})()`);
+    const expectedIds=['snap_iso','snap_top','snap_front','snap_plan',...(disabled.mount==='khungsat'?['snap_detail']:[])];
+    check('G7 disabling tum restores normal payload without losing dimensions',!disabled.show&&disabled.valid&&expectedIds.every(id=>disabled.snapshotIds.includes(id))&&disabled.dims[0]===2.8&&disabled.warnings.length===0,disabled);
   });
 
   for(const [a,b,expectedA,expectedB] of [[900,100,100,900],[150,850,150,850],[300,300,300,300],[1700,-20,0,1500]])await run('M1 MPPT '+a+'/'+b,async()=>{
