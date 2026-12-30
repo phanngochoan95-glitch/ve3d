@@ -1,0 +1,113 @@
+/* Scoped UI for design-workspace.js. Inherits the app's existing design tokens. */
+.dw-workspace {
+  --dw-surface: var(--surface, #fff);
+  --dw-ink: var(--ink-primary, #0f172a);
+  --dw-muted: var(--ink-muted, #64748b);
+  --dw-border: var(--border, #e2e8f0);
+  color: var(--dw-ink);
+  font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  min-width: 0;
+  margin: 0 0 20px;
+  isolation: isolate;
+}
+.dw-workspace *, .dw-toolbar * { box-sizing: border-box; }
+.dw-header { position: sticky; top: -22px; z-index: 4; padding: 12px 0 9px; background: var(--dw-surface); border-bottom: 1px solid var(--dw-border); }
+.dw-title-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.dw-title-row h2 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -.2px; }
+.dw-revision { font: 11px/1.4 ui-monospace, "Cascadia Code", monospace; color: var(--dw-muted); white-space: nowrap; }
+.dw-summary { color: var(--accent-hover, #0d5bbd); margin: 3px 0 10px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.dw-tabs { display: flex; overflow-x: auto; gap: 3px; padding: 2px 1px 4px; scrollbar-width: thin; }
+.dw-tabs .dw-button { flex: 1 0 auto; min-height: 40px; padding: 7px 8px; border: 0; border-bottom: 2px solid transparent; border-radius: 5px 5px 0 0; background: transparent; box-shadow: none; font-size: 11px; white-space: nowrap; }
+.dw-tabs .dw-button.is-active { border-bottom-color: var(--accent, #1473e6); color: var(--accent-hover, #0d5bbd); background: var(--accent-subtle, #eff6ff); }
+.dw-content { padding: 14px 0 4px; min-width: 0; }
+.dw-section-heading { margin: 22px 0 10px; }
+.dw-section-heading:first-child { margin-top: 0; }
+.dw-section-heading h3 { margin: 0 0 4px; font-size: 13px; font-weight: 700; }
+.dw-note { margin: 5px 0 9px; color: var(--dw-muted); font-size: 11.5px; line-height: 1.55; overflow-wrap: anywhere; }
+.dw-empty { padding: 13px; background: var(--surface-raised, #f8fafc); border: 1px dashed var(--dw-border); border-radius: var(--radius-md, 8px); }
+.dw-caution { padding: 9px 10px; border-left: 3px solid #d97706; background: #fffbeb; color: #92400e; }
+.dw-status { position: relative; margin: 8px 0; padding: 9px 11px; border: 1px solid var(--accent-border, #bfdbfe); border-radius: var(--radius-md, 8px); background: var(--accent-subtle, #eff6ff); color: var(--accent-hover, #0d5bbd); font-size: 12px; overflow-wrap: anywhere; }
+.dw-status[hidden] { display: none; }
+.dw-status.dw-error { border-color: #fecaca; color: #991b1b; background: #fef2f2; }
+.dw-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 8px; margin: 0 0 14px; padding: 0; min-width: 0; }
+.dw-form > .dw-button, .dw-form > .dw-actions { grid-column: 1 / -1; }
+.dw-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--ink-secondary, #334155); font-size: 11.5px; font-weight: 500; }
+.dw-wide { grid-column: 1 / -1; }
+.dw-field input, .dw-field select, .dw-field textarea, .dw-object-picker select, .dw-points-table input {
+  display: block; width: 100%; min-width: 0; min-height: 38px; margin: 0; padding: 8px; border: 1px solid var(--dw-border, #e2e8f0); border-radius: var(--radius-sm, 6px); background: var(--dw-surface, #fff); color: var(--dw-ink, #0f172a); font: inherit; font-size: 12px; box-shadow: var(--shadow-xs, 0 1px 2px #0f172a0a);
+}
+.dw-field input[type="number"], .dw-points-table input { font-variant-numeric: tabular-nums; }
+.dw-field input:disabled, .dw-field select:disabled, .dw-points-table input:disabled { color: var(--dw-muted); background: var(--surface-raised, #f8fafc); }
+.dw-check-field { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; }
+.dw-check-field input[type="checkbox"] { width: 20px; min-height: 20px; height: 20px; flex: 0 0 20px; accent-color: var(--accent, #1473e6); }
+.dw-field select[multiple] { min-height: 100px; padding: 4px; }
+.dw-field select[multiple] option { padding: 5px 6px; }
+.dw-button { display: inline-flex; justify-content: center; align-items: center; gap: 5px; min-height: 38px; margin: 0; padding: 8px 10px; border: 1px solid var(--border, #e2e8f0); border-radius: var(--radius-sm, 6px); background: var(--surface, #fff); color: var(--ink-secondary, #334155); font: 600 12px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; text-align: center; cursor: pointer; box-shadow: var(--shadow-xs, 0 1px 2px #0f172a0a); transition: border-color .12s ease, background .12s ease, color .12s ease; }
+.dw-button:hover:not(:disabled) { border-color: var(--accent, #1473e6); color: var(--accent-hover, #0d5bbd); background: var(--accent-subtle, #eff6ff); }
+.dw-button:active:not(:disabled) { transform: translateY(1px); }
+.dw-button:disabled { opacity: .45; cursor: not-allowed; }
+.dw-button.dw-primary { color: #fff; border-color: var(--accent, #1473e6); background: var(--accent, #1473e6); }
+.dw-button.dw-primary:hover:not(:disabled) { color: #fff; border-color: var(--accent-hover, #0d5bbd); background: var(--accent-hover, #0d5bbd); }
+.dw-button.dw-danger { color: #b91c1c; }
+.dw-button.dw-danger:hover:not(:disabled) { color: #991b1b; border-color: #fca5a5; background: #fef2f2; }
+.dw-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
+.dw-actions > .dw-button { flex: 1 1 105px; }
+.dw-actions > .dw-button[title^="Dời chuỗi"] { flex-basis: 52px; padding-inline: 5px; }
+.dw-preset-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 8px 0 12px; }
+.dw-object-picker { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; margin: 10px 0 14px; }
+.dw-table-scroll { min-width: 0; max-width: 100%; overflow-x: auto; margin: 3px 0 8px; overscroll-behavior-x: contain; border: 1px solid var(--border, #e2e8f0); border-radius: var(--radius-sm, 6px); }
+.dw-table { width: 100%; border-collapse: collapse; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--dw-ink); }
+.dw-table caption { padding: 9px 8px; text-align: left; font-size: 12px; font-weight: 700; }
+.dw-table th, .dw-table td { padding: 7px 6px; border-bottom: 1px solid var(--border, #e2e8f0); vertical-align: middle; text-align: left; }
+.dw-table thead th { background: var(--surface-raised, #f8fafc); font-size: 10.5px; color: var(--ink-secondary, #334155); white-space: nowrap; }
+.dw-table tbody tr:last-child > * { border-bottom: 0; }
+.dw-points-table input { width: 72px; min-height: 36px; padding-inline: 5px; }
+.dw-points-table tbody th { min-width: 30px; color: var(--dw-muted); }
+.dw-point-actions { white-space: nowrap; }
+.dw-point-actions .dw-button { min-width: 32px; min-height: 34px; padding: 5px; margin-right: 3px; }
+.dw-footprint-preview { display: block; width: 100%; height: 150px; border: 1px solid var(--border, #e2e8f0); border-radius: var(--radius-md, 8px); background: var(--surface-raised, #f8fafc); }
+.dw-footprint-preview polygon { fill: #dbeafe; stroke: var(--accent, #1473e6); stroke-width: 1.5; stroke-linejoin: round; }
+.dw-footprint-preview circle { fill: var(--accent, #1473e6); stroke: #fff; stroke-width: 1; }
+.dw-footprint-preview text { fill: var(--ink-primary, #0f172a); font: 600 10px/1 sans-serif; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+.dw-comparison { min-width: 355px; }
+.dw-comparison tbody th { max-width: 130px; overflow-wrap: anywhere; }
+.dw-current-variant { background: var(--accent-subtle, #eff6ff); }
+.dw-project-state { padding: 9px 10px; border: 1px solid var(--border, #e2e8f0); border-radius: var(--radius-sm, 6px); }
+.dw-toolbar { position: absolute; left: 12px; right: 12px; bottom: 58px; z-index: 22; width: fit-content; max-width: calc(100% - 24px); margin: 0 auto; padding: 5px; border: 1px solid var(--border, #e2e8f0); border-radius: var(--radius-lg, 12px); background: var(--surface, #fff); box-shadow: var(--shadow-md, 0 4px 10px #0f172a15); color: var(--ink-primary, #0f172a); }
+.dw-tool-row { display: flex; gap: 3px; }
+.dw-tool.dw-button { position: relative; flex: 1 1 0; min-width: 52px; min-height: 44px; padding: 6px 9px; border-color: transparent; box-shadow: none; }
+.dw-tool.is-active { color: var(--accent-hover, #0d5bbd); background: var(--accent-subtle, #eff6ff); border-color: var(--accent-border, #bfdbfe); }
+.dw-tool-icon { font-size: 19px; line-height: 1; font-weight: 400; }
+.dw-tool-label { font-size: 11px; }
+.dw-tool kbd { font: 9px ui-monospace, monospace; color: var(--ink-muted, #64748b); }
+.dw-tool-hint { margin: 3px 3px 0; max-width: 390px; color: var(--ink-muted, #64748b); font: 10px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; text-align: center; overflow-wrap: anywhere; }
+.dw-workspace :is(button,input,select,textarea):focus-visible, .dw-toolbar button:focus-visible { outline: 2px solid var(--accent, #1473e6); outline-offset: 2px; }
+.dw-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+@media (min-width: 761px) and (max-width: 1000px) {
+  .dw-tool.dw-button { min-width: 44px; padding-inline: 6px; }
+  .dw-tool kbd { display: none; }
+}
+@media (max-width: 760px) {
+  .app.design-workspace-active.panel-open .canvas-wrap { height: auto; bottom: 64dvh; }
+  .app.design-workspace-active .panel { max-height: 64dvh; }
+  .app.design-workspace-active .panel-backdrop { pointer-events: none; background: transparent; backdrop-filter: none; }
+  .dw-header { top: -24px; padding-top: 10px; }
+  .dw-tabs .dw-button, .dw-button, .dw-field input, .dw-field select, .dw-object-picker select { min-height: 44px; }
+  .dw-toolbar { left: 8px; right: 8px; bottom: 64px; max-width: calc(100% - 16px); padding: 4px; }
+  .dw-tool-row { gap: 2px; }
+  .dw-tool.dw-button { min-width: 48px; padding: 6px; flex-direction: column; gap: 3px; }
+  .dw-tool-icon { font-size: 18px; }
+  .dw-tool-label { font-size: 10px; }
+  .dw-tool kbd { display: none; }
+  .dw-tool-hint { max-width: 310px; font-size: 9.5px; }
+  .dw-point-actions .dw-button { min-width: 38px; min-height: 44px; }
+  .dw-points-table input { min-height: 44px; }
+  .dw-check-field input[type="checkbox"] { min-height: 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dw-button { transition: none; }
+  .dw-button:active:not(:disabled) { transform: none; }
+}
+@media print {
+  .dw-workspace, .dw-toolbar { display: none !important; }
+}

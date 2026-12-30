@@ -9,6 +9,7 @@
 <meta property="og:description" content="Đặt chuỗi pin 3D trên mọi loại mái — sức chứa, khối lượng sắt thép, kiểm tra Voc/MPPT và báo giá sơ bộ trong một trang." />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='0.9em' font-size='90'%3E%E2%98%80%EF%B8%8F%3C/text%3E%3C/svg%3E" />
 <title>Mô phỏng 3D hệ điện mặt trời</title>
+<link rel="stylesheet" href="./design-workspace.css">
 <style>
   :root {
     --bg-page: #f8fafc;
@@ -835,6 +836,11 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { kitReadOnly, stampDesign, bootKitViewer } from './sales-kit-bridge.js';
+import { normalizeDesignModel, createDesignGeometry, polygonMetrics, containsPolygon, calculateMemberBOM } from './design-model.js';
+import { resolveDesignLayout, designSlopeContains, designObstacleFootprints, rotateProjectedSlot } from './design-placement.js';
+import { createDesignRuntime } from './design-runtime.js';
+import { normalizeDelivery, estimateDelivery, equipmentBOM } from './design-delivery.js';
+import { roofLibraryMaterials } from './design-model-assets.js';
 
 /* ============================== Trạng thái ============================== */
 const ROOF_TYPES = [
@@ -872,6 +878,7 @@ const DEFAULTS = {
   panelVmp: 44.33,      // Vmp tấm (V) — datasheet LONGi LR7-72HGD 620M
   roofPoly: null,       // K6-P2: vùng mái ĐA GIÁC vẽ tay [{x,z},…] (m, toạ độ nhà) — vùng mái THẬT dùng đặt pin; null = dùng nguyên mái W×L
   targetKwp: null,      // kWp mục tiêu khách yêu cầu (nhập từ ô "Công suất (kWp)") — null = không đặt mục tiêu; nhỏ hơn mức xếp được sẽ cảnh báo shortfall
+  designModel: normalizeDesignModel(), workspaceSettings: {snapEnabled:true,snapStep:0.05,nudgeStep:0.1},
   survey: null, externalDevices: null, boqPanel: null, // optional survey v1 extensions
   customerInfo: null,   // F12: thông tin khách đến từ URL VCC, KHÔNG thuộc thiết kế đã lưu → reset/mở bản lưu phải xóa
 };
@@ -883,6 +890,10 @@ const state = {
 };
 let surveyReady=false, surveyStep=0, surveyFaceSignature="", surveyLoadingPhoto=false;
 let slopes = []; // rebuilt với house: {key,label,origin,u,v,n,uLen,vLen,uHalfAt(v),mesh}
+
+let designRuntime = null;
+let designGeometry = null;
+state.designModel = normalizeDesignModel();
 
 function getPanelSpec() {
   return {...DEFAULT_PANEL_SPEC,...state.panelSpec,length_mm:state.panelLmm,width_mm:state.panelWmm,voc_v:state.panelVoc,vmp_v:state.panelVmp};
@@ -950,7 +961,15 @@ const sunMesh = new THREE.Mesh(
 scene.add(sunMesh);
 // mặt trời theo giờ: 6h mọc Đông (+X) → 12h đỉnh về Nam (+Z) → 18h lặn Tây (-X);
 // Vietnam nhiệt độ cao nên góc cao lúc trưa lấy ~62°, sớm/chiều không thấp quá 8° cho bóng đẹp
+function siteSunDirection(hour,dayOverride){
+  const latitude=surveyNumber(state.survey?.surveyLocation?.lat);
+  if(latitude===null||Math.abs(latitude)>90)return null;
+  const date=state.survey?.surveyDate&&/^\d{4}-\d{2}-\d{2}$/.test(state.survey.surveyDate)?new Date(state.survey.surveyDate+"T12:00:00Z"):new Date();
+  const day=dayOverride??Math.floor((Date.UTC(date.getUTCFullYear(),date.getUTCMonth(),date.getUTCDate())-Date.UTC(date.getUTCFullYear(),0,0))/86400000);
+  return annualSunDirection(day,hour,latitude);
+}
 function sunDirAtHour(hour) {
+  const measured=siteSunDirection(hour);if(measured)return measured;
   const t = (hour - 6) / 12;
   const az = t * Math.PI;
   const alt = Math.max(THREE.MathUtils.degToRad(8), Math.sin(t * Math.PI) * THREE.MathUtils.degToRad(62));
@@ -969,7 +988,8 @@ let sunPathGroup = null;
 let sunPathBuiltForDim = 0;
 function buildSunPath() {
   const maxDim = Math.max(state.houseW, state.houseL);
-  if (sunPathGroup && Math.abs(maxDim - sunPathBuiltForDim) < 0.5) return; // chỉ dựng lại khi nhà đổi kích thước
+  const siteKey=JSON.stringify([state.survey?.surveyLocation?.lat,state.survey?.surveyDate]);
+  if (sunPathGroup && Math.abs(maxDim - sunPathBuiltForDim) < 0.5 && sunPathGroup.userData.siteKey===siteKey) return; // chỉ dựng lại khi nhà đổi kích thước
   if (sunPathGroup) { disposeTree(sunPathGroup); scene.remove(sunPathGroup); }
   sunPathBuiltForDim = maxDim;
   const R = THREE.MathUtils.clamp(maxDim * 0.55 + 3.5, 11, 22); // gọn vừa để mốc 12h lọt khung view mặt trước (FOV 45°)
@@ -981,6 +1001,7 @@ function buildSunPath() {
   );
   arc.computeLineDistances();
   sunPathGroup = new THREE.Group();
+  sunPathGroup.userData.siteKey=siteKey;
   sunPathGroup.add(arc);
   for (const [hh, lbl] of [[6, "6h"], [12, "12h"], [18, "18h"]]) {
     const p = sunDirAtHour(hh).multiplyScalar(R);
@@ -1562,7 +1583,7 @@ function checkSetbackViolations() {
   for (const s of state.strings) {
     const slope = slopeByKey(s.slopeKey);
     if (!slope || (slope.key !== "bang" && slope.key !== "bang-giua")) continue;
-    const lay = layoutSlots(s.count, s.dir, slope, s.rot);
+    const lay = designStringLayout(s, slope);
     // GEOM-1: dùng CÙNG phép chiếu & mép với lúc xếp đặt (layoutProjection + slopeMargin).
     // rotExtents() + SETBACK_M cố định gây cảnh báo giả khi khung mái bằng tilt 13–25°
     // và sót vi phạm khi edgeMargin > 0.40 m.
@@ -1626,6 +1647,15 @@ function buildHouse() {
     parts = truncatedGable(W, L, state.wallH, state.roofAngle, state.midFlatPct, state.ridgePct, roofOverhang());
   }
 
+  const legacyMainSlope=!state.designModel.footprint&&state.roofType==="bang"?parts.slopes[0]:null;
+  const oh=roofOverhang();
+  designGeometry = createDesignGeometry(THREE, state.designModel, {houseW:W,houseL:L,wallH:state.wallH,overhang:oh,legacyMainSlope,
+    legacyRoofPoints:[{x:-W/2-oh,z:-L/2-oh},{x:W/2+oh,z:-L/2-oh},{x:W/2+oh,z:L/2+oh},{x:-W/2-oh,z:L/2+oh}]});
+  if(designGeometry.primaryReplacement)disposeTree(designGeometry.primaryReplacement.previousMesh);
+  if(state.designModel.footprint){
+    parts = {slopes:designGeometry.slopes,walls:[],slab:true};
+  } else parts.slopes.push(...designGeometry.slopes);
+  houseGroup.add(designGeometry.group);
   // tường
   for (const [cx, cz, w, l, h] of parts.walls) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), wallMat());
@@ -1684,7 +1714,7 @@ function buildHouse() {
     houseGroup.add(bnMesh);
     bonNuocGroup = bnMesh;
   }
-  if (state.roofType === "bang" && state.showTuongBao) {
+  if (state.roofType === "bang" && state.showTuongBao && !state.designModel.footprint) {
     const wallThick = 0.18, parapetH = 0.55;
     const roofY = flatRoofY();
     for (const zSide of [-1, 1]) {
@@ -1700,6 +1730,15 @@ function buildHouse() {
       pw.castShadow = pw.receiveShadow = true;
       pw.userData.isTuongBao = true; // tham gia raycast bóng đổ (K2-mini)
       houseGroup.add(pw);
+    }
+  }
+  if(state.showTuongBao && state.designModel.footprint){
+    const pts=state.designModel.footprint,y=flatRoofY()+.275;
+    for(let i=0;i<pts.length;i++){
+      const a=pts[i],b=pts[(i+1)%pts.length],len=Math.hypot(b.x-a.x,b.z-a.z);
+      const wall=new THREE.Mesh(new THREE.BoxGeometry(len,.55,.18),wallMat());
+      wall.position.set((a.x+b.x)/2,y,(a.z+b.z)/2);wall.rotation.y=-Math.atan2(b.z-a.z,b.x-a.x);
+      wall.castShadow=wall.receiveShadow=true;wall.userData.isTuongBao=true;houseGroup.add(wall);
     }
   }
   if (parts.slab) slabMesh = parts.slopes[0].mesh;
@@ -1784,6 +1823,20 @@ function dimLine(p1, p2, tickDir, color, label, opt = {}) {
 let roofDimGroups = []; // P3-3: nét ghi TRÊN MÁI — tự ẩn khi camera gần ngang mặt mái (đọc như "khung lạ")
 let dimShown = true; // P3-3: trạng thái hiện/ẩn nét ghi (hysteresis) — khai báo sớm để buildDimLines áp đúng khi dựng lại
 function buildDimLines() {
+  if(state.designModel.footprint){
+    roofDimGroups=[];
+    for(const sl of slopes){
+      const pts=sl.poly;if(!pts)continue;
+      for(let i=0;i<pts.length;i++){
+        const a=pts[i],b=pts[(i+1)%pts.length];
+        const pa=new THREE.Vector3(a.x,sl.heightAt?.(a.x,a.z)??sl.origin.y,a.z),pb=new THREE.Vector3(b.x,sl.heightAt?.(b.x,b.z)??sl.origin.y,b.z);
+        const d=dimLine(pa,pb,new THREE.Vector3(0,1,0),0x1473e6,`${pa.distanceTo(pb).toFixed(2)} m`);
+        houseGroup.add(d);roofDimGroups.push(d);
+      }
+    }
+    for(const g of roofDimGroups)g.visible=dimShown;
+    return;
+  }
   const W = state.houseW, L = state.houseL;
   const zf = L / 2 + 1.0, xr = W / 2 + 1.0;
   roofDimGroups = [];
@@ -1840,11 +1893,11 @@ function fmtKw(x) { return x.toFixed(2).replace(/\.?0+$/, ""); }
 function placedPanels(str) {
   const slope = slopeByKey(str.slopeKey);
   if (!slope || str.constraintInvalid) return 0;
-  const lay = layoutSlots(str.count, str.dir, slope, str.rot);
+  const lay = designStringLayout(str, slope);
   return lay.slots.length - normalizedDisabled(str, lay.slots.length).size;
 }
 function isFlatSlope(slope) {
-  return !!slope && (slope.key === "bang" || slope.key === "bang-giua") && slope.n.y > 1 - 1e-6;
+  return !!slope && slope.n.y > 1 - 1e-6;
 }
 function isFlatRack(slope) { return state.mount === "khungsat" && isFlatSlope(slope); }
 function flatRackYaw(rot = 0) { return -THREE.MathUtils.degToRad(state.houseAngle + (rot || 0)); }
@@ -1856,7 +1909,7 @@ const layoutProjectionCache = new WeakMap();
 // mép mái hiệu quả: khi bật hành lang an toàn gió bão (chỉ áp MÁI PHẲNG), tự lùi tối thiểu 0.40 m
 const SETBACK_M = 0.40;
 function slopeMargin(slope) {
-  if (state.showSetback && slope && (slope.key === "bang" || slope.key === "bang-giua")) {
+  if (state.showSetback && isFlatSlope(slope)) {
     return Math.max(state.edgeMargin, SETBACK_M);
   }
   return state.edgeMargin;
@@ -1941,6 +1994,10 @@ function layoutSlots(count, dir, slope, rot = 0) {
   };
 }
 function slopeByKey(key) { return slopes.find(s => s.key === key) || null; }
+function designStringLayout(str,slope=slopeByKey(str.slopeKey)) {
+  const base=layoutSlots(str.count,str.dir,slope,str.rot);
+  return resolveDesignLayout(state.designModel,str,base);
+}
 /* ---------------- Kiểm tra sức chứa / chỗ trống trên mái ---------------- */
 // nửa kích thước khung bao của khối tấm khi XOAY `rot` độ trong mặt mái
 // (khối w×h xoay θ thì khung bao là w|cosθ|+h|sinθ| × w|sinθ|+h|cosθ|)
@@ -1977,8 +2034,9 @@ function layoutProjection(slope, lay, rot = 0) {
       }
     }
   }
-  const value = { points, hu: 0, hv: 0 };
-  for (const p of points) { value.hu = Math.max(value.hu, Math.abs(p.u)); value.hv = Math.max(value.hv, Math.abs(p.v)); }
+  const projected=lay.slots.flatMap((slot,i)=>rotateProjectedSlot(points.slice(i*8,(i+1)*8),slot));
+  const value = { points:projected, slotRotationsApplied:true, hu: 0, hv: 0 };
+  for (const p of projected) { value.hu = Math.max(value.hu, Math.abs(p.u)); value.hv = Math.max(value.hv, Math.abs(p.v)); }
   layoutProjectionCache.set(lay, { key, value });
   return value;
 }
@@ -1992,7 +2050,7 @@ function getRackSpacing(slope) {
 }
 // khung bao của 1 chuỗi ĐÃ đặt (trong hệ toạ độ mặt mái) để kiểm tra chồng lấn
 function stringFootprint(slope, str) {
-  const lay = layoutSlots(str.count, str.dir, slope, str.rot);
+  const lay = designStringLayout(str, slope);
   const e = layoutProjection(slope, lay, str.rot);
   const sp = getRackSpacing(slope);
   return { cx: str.cx, cy: str.cy, hu: e.hu + sp.u / 2, hv: e.hv + sp.v / 2 };
@@ -2018,6 +2076,7 @@ function otherFootprints(slope, exceptId) {
     fps.push({ cx: bx - slope.origin.x, cy: bz - slope.origin.z, hu: bW / 2 + 0.15, hv: bL / 2 + 0.15, isObstacle: true, name: "Bồn nước Inox" });
   }
 
+  fps.push(...designObstacleFootprints(state.designModel,slope));
   return fps;
 }
 // khối tấm `lay` (xoay `rot`) đặt tại (cx,cy) có đè lên chuỗi khác hoặc vật cản không
@@ -2149,6 +2208,9 @@ function clipConvex(subject, clip) {
   return output;
 }
 function roofPlanAreaM2(ignorePoly = false) {
+  if(state.designModel.footprint || state.designModel.zones.length || slopes.some(s=>s.holes?.length)){
+    return slopes.reduce((total,slope)=>total+(slope.planAreaM2??(slope.uLen*slope.vLen*slope.n.y)),0);
+  }
   const poly = !ignorePoly && state.roofPoly;
   const triangles = poly ? THREE.ShapeUtils.triangulateShape(poly.map(p => new THREE.Vector2(p.x, p.z)), []) : null;
   let area = 0;
@@ -2172,7 +2234,7 @@ function applyRoofPoly(pts) {
     for (const s of state.strings) {
       const slope = slopeByKey(s.slopeKey);
       if (!slope) continue;
-      const lay = layoutSlots(s.count, s.dir, slope, s.rot);
+      const lay = designStringLayout(s, slope);
       if (lay && !polySlotOK(slope, s.cx, s.cy, lay, s.rot)) {
         s.disabled = Array.from({ length: s.count }, (_, i) => i);
         off++;
@@ -2225,7 +2287,8 @@ function rebuildPolyOutline() {
 function insideRoof(slope, cx, cy, lay, rot = 0) {
   if (!lay.slots.length || !Number.isFinite(cx) || !Number.isFinite(cy)) return false;
   const margin = slopeMargin(slope), projection = layoutProjection(slope, lay, rot);
-  return projection.points.every(p => pointInRoof(slope, cx + p.u, cy + p.v, margin))
+  return projection.points.every((p,i) => lay.slots[Math.floor(i/(projection.points.length/lay.slots.length))]?.disabled || pointInRoof(slope, cx + p.u, cy + p.v, margin))
+    && designSlopeContains(THREE,slope,cx,cy,lay,rot,projection,margin)
     && polySlotOK(slope, cx, cy, lay, rot);
 }
 // tìm vị trí trống cho khối `lay` tấm: ưu tiên giữa mái rồi mới dạt ra (mái Nhật hẹp dần
@@ -2398,6 +2461,16 @@ function edgeLines(centers, size, inset) {
 // giằng chéo chữ X ở 2 cột biên. Cả chuỗi nằm trên 1 mặt phẳng nghiêng rackTilt (azimuth cố định
 // hướng Nam — xem makeStringMesh); đáy rail (yu) nâng theo rackH.
 function rackMember(parent, mesh, kind, length = 0, clampType = null) {
+  const key={cotD:"columnSection",dam4x8:"beamSection",rail3x6:"railSection",giangCheo:"braceSection"}[kind];
+  const profile=key&&state.designModel.rack[key];
+  if(profile&&length>0){
+    const old=mesh.geometry,p=old.parameters;
+    const dims=[p.width||0,p.height||0,p.depth||0],axis=old.type.includes("Cylinder")?1:dims.indexOf(Math.max(...dims));
+    const next=[profile.width_mm/1000,profile.height_mm/1000,profile.width_mm/1000];
+    next[axis]=length;const other=[0,1,2].filter(a=>a!==axis);next[other[0]]=profile.height_mm/1000;next[other[1]]=profile.width_mm/1000;
+    mesh.geometry=new THREE.BoxGeometry(...next);old.dispose();
+    mesh.userData.designSection={...profile};mesh.userData.designMaterial=state.designModel.rack.material||"steel";
+  }
   mesh.userData.bomKind = kind;
   mesh.userData.bomLength = length;
   if (clampType) mesh.userData.bomClampType = clampType;
@@ -2411,12 +2484,13 @@ function buildFlatRack(g, tilt, totalU, totalV, slots, k) {
   const halfZ = (totalV / 2) * cos;
   const zRow = Math.max(0.4, halfZ - 0.25);
   const baseH = Math.max(0.2, state.rackH ?? 0.4);
+  const beamH=(state.designModel.rack.beamSection?.height_mm??80)/1000,railH=(state.designModel.rack.railSection?.height_mm??60)/1000;
   // Rack root is horizontal with +Z facing South; only the panel/rail child tilts.
   // Height belongs to the child translation, not panel-local Y (which shifts the footprint).
   const centerY = totalV / 2 * sin + Math.max(baseH + 0.115, 0.4);
   tilt.rotation.x = th;
   tilt.position.y = centerY;
-  const railBottomAt = z => centerY - 0.0825 / cos - z * Math.tan(th);
+  const railBottomAt = z => centerY - (.0225+railH) / cos - z * Math.tan(th);
   const portrait = slots[0] ? slots[0].fV >= slots[0].fU : true;
   const xsSlot = [...new Set(slots.map(s => Math.round(s.x * 1000) / 1000))].sort((a, b) => a - b);
   const ysSlot = [...new Set(slots.map(s => Math.round(s.y * 1000) / 1000))].sort((a, b) => a - b);
@@ -2424,7 +2498,8 @@ function buildFlatRack(g, tilt, totalU, totalV, slots, k) {
   const fV = slots[0] ? slots[0].fV : 2.382;
   const rows = portrait ? [-zRow, zRow] : edgeLines(ysSlot, fV, 0.12).map(z => z * cos - 0.0525 * sin);
   if (portrait && halfZ > 3.4) rows.push(0);
-  const nCol = totalU <= 3.5 ? 1 : Math.max(1, Math.round(totalU / 3.0));
+  const customSpan=state.designModel.rack.columnSpacingM;
+  const nCol = customSpan?Math.max(1,Math.ceil((totalU-Math.min(.5,totalU*.2))/customSpan)):totalU <= 3.5 ? 1 : Math.max(1, Math.round(totalU / 3.0));
   const xs = [];
   const edgeIndent = Math.min(0.25, totalU * 0.1);
   for (let i = 0; i <= nCol; i++) xs.push(-totalU / 2 + edgeIndent + (totalU - 2 * edgeIndent) * i / nCol);
@@ -2438,12 +2513,12 @@ function buildFlatRack(g, tilt, totalU, totalV, slots, k) {
       const plate = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.02, 0.16), RACK_MAT); // bản mã liên kết chân cột
       plate.position.set(x, 0.21, r);
       g.add(plate);
-      const top = railBottomAt(r) - 0.08;
+      const top = railBottomAt(r) - beamH;
       if (top > 0.22) rackMember(g, barBetween(new THREE.Vector3(x, 0.22, r), new THREE.Vector3(x, top, r), 0.038), "cotD", top - 0.22);
     }
     // dầm ngang HỘP 40×80 chạy trên đỉnh cột mỗi hàng (trước đây là thanh tròn r0.04 sai tiết diện)
     const beam = new THREE.Mesh(new THREE.BoxGeometry(xs[xs.length - 1] - xs[0], 0.08, 0.04), RACK_MAT);
-    beam.position.set((xs[0] + xs[xs.length - 1]) / 2, railBottomAt(r) - 0.04, r);
+    beam.position.set((xs[0] + xs[xs.length - 1]) / 2, railBottomAt(r) - beamH/2, r);
     rackMember(g, beam, "dam4x8", xs[xs.length - 1] - xs[0]);
   }
   // giằng chéo chữ X nối 2 hàng cột tại cột biên trái/phải (chỉ hiện khi giàn cao >= 0.6m để tránh rối mắt)
@@ -2565,7 +2640,7 @@ function buildSlopedRack(tilt, totalU, totalV, slots, lift, k) {
 function makeStringMesh(str) {
   const slope = slopeByKey(str.slopeKey);
   if (!slope || str.constraintInvalid) return null;
-  const { slots, totalU, totalV } = layoutSlots(str.count, str.dir, slope, str.rot);
+  const { slots, totalU, totalV } = designStringLayout(str, slope);
   if (!slots.length) return null;
   const g = new THREE.Group();
   // basis phải-hands: X=u, Y=n, Z=w (w = u×n); hệ số k đổi dấu trục dốc nếu w ngược chiều v
@@ -2606,6 +2681,7 @@ function makeStringMesh(str) {
   }
   g.add(tilt);
 
+  const libraryMaterials=roofLibraryMaterials(getPanelSpec(),refreshLibraryPanelAppearance);
   for (let i = 0; i < slots.length; i++) {
     const s = slots[i];
     const isDisabled = disabledSet.has(i);
@@ -2615,6 +2691,7 @@ function makeStringMesh(str) {
         new THREE.MeshBasicMaterial({ color: 0x90a4ae, wireframe: true, transparent: true, opacity: 0.35 })
       );
       ghost.rotation.x = -Math.PI / 2;
+      if(s.rotation)ghost.rotateZ(THREE.MathUtils.degToRad(s.rotation));
       ghost.position.set(s.x, lift, s.y * k);
       ghost.userData.stringId = str.id;
       ghost.userData.slotIndex = i;
@@ -2622,16 +2699,20 @@ function makeStringMesh(str) {
       tilt.add(ghost);
       continue;
     }
-    const face = str.dir === "doc" ? PANEL_FACE_DOC : PANEL_FACE_NGANG;
+    const face = libraryMaterials?(str.dir==='doc'?libraryMaterials.doc:libraryMaterials.ngang):(str.dir === "doc" ? PANEL_FACE_DOC : PANEL_FACE_NGANG);
+    const frame=libraryMaterials?.frame||PANEL_FRAME;
+    const rear=libraryMaterials?(str.dir==='doc'?libraryMaterials.rearDoc:libraryMaterials.rearNgang):PANEL_FRAME;
     const box = new THREE.Mesh(
-      new THREE.BoxGeometry(s.fU, s.fV, 0.045),
-      [PANEL_FRAME, PANEL_FRAME, PANEL_FRAME, PANEL_FRAME, face, PANEL_FRAME]
+      new THREE.BoxGeometry(s.fU, s.fV, libraryMaterials ? .03 : .045),
+      [frame, frame, frame, frame, face, rear]
     );
-    box.rotation.x = -Math.PI / 2; // đưa mặt +z (texture) hướng theo +Y local (pháp tuyến)
+    box.rotation.x = -Math.PI / 2;
+    if(s.rotation)box.rotateZ(THREE.MathUtils.degToRad(s.rotation)); // đưa mặt +z (texture) hướng theo +Y local (pháp tuyến)
     box.position.set(s.x, lift, s.y * k);
     box.castShadow = true;
     box.userData.stringId = str.id;
     box.userData.slotIndex = i;
+    if(libraryMaterials)box.userData.libraryAssetId=libraryMaterials.assetId;
     tilt.add(box);
   }
   // khung chọn (nổi khung xanh quanh chuỗi đang chọn)
@@ -2660,7 +2741,7 @@ function revalidateStrings() {
     str.constraintInvalid = null;
     const slope = slopeByKey(str.slopeKey);
     if (!slope) { str.constraintInvalid = "Mặt mái không còn tồn tại"; continue; }
-    let lay = layoutSlots(str.count, str.dir, slope, str.rot);
+    let lay = designStringLayout(str, slope);
     const fps = reserved.get(slope.key);
     // F02-live (v1.27): giàn mái bằng xoay theo nhà (flatRackYaw) nên sức chứa theo hướng
     // tấm cũ có thể tụt — vd. mái 4×30m: dọc vừa 36 tấm ở góc 0° nhưng chỉ vừa 25 tấm
@@ -2697,8 +2778,8 @@ function revalidateStrings() {
       const n=lay.slots.length-normalizedDisabled(str,lay.slots.length).size;
       const requested=str.count-normalizedDisabled(str,str.count).size;
       if(n<requested) {str.constraintInvalid="STR_GEOMETRY: chưa đặt đủ số tấm yêu cầu";continue;}
-      if(n>0 && n*state.panelVoc*1.05>state.mpptMax) {str.constraintInvalid="VOC_HIGH: giảm số tấm nối tiếp hoặc kiểm tra inverter";continue;}
-      if(n>0 && n*state.panelVmp*.88<state.mpptMin) {str.constraintInvalid="VMP_LOW: tăng số tấm nối tiếp hoặc kiểm tra MPPT";continue;}
+      if(!state.designModel.circuits.length && n>0 && n*state.panelVoc*1.05>state.mpptMax) {str.constraintInvalid="VOC_HIGH: giảm số tấm nối tiếp hoặc kiểm tra inverter";continue;}
+      if(!state.designModel.circuits.length && n>0 && n*state.panelVmp*.88<state.mpptMin) {str.constraintInvalid="VMP_LOW: tăng số tấm nối tiếp hoặc kiểm tra MPPT";continue;}
     }
     if (lay.slots.length > normalizedDisabled(str, lay.slots.length).size) fps.push(stringFootprint(slope, str));
   }
@@ -2716,6 +2797,7 @@ function rebuildStringGroups() {
   _shadeCache.sig = "";
   updateSelectionVisual();
 }
+function refreshLibraryPanelAppearance(){rebuildStringGroups();}
 // Tự động căn chỉnh khoảng cách giữa các khung giàn trên mái bằng nếu đang bị quá gần nhau
 function redistributeFlatRacks() {
   const slope = slopes.find(isFlatSlope);
@@ -2761,7 +2843,7 @@ function clampSpot(slope, lay, cx, cy, rot = 0) {
 function clampString(str) {
   const slope = slopeByKey(str.slopeKey);
   if (!slope) return;
-  const lay = layoutSlots(str.count, str.dir, slope, str.rot);
+  const lay = designStringLayout(str, slope);
   if (!lay.slots.length) return;
   const p = clampSpot(slope, lay, str.cx, str.cy, str.rot);
   str.cx = p.cx; str.cy = p.cy;
@@ -2809,6 +2891,9 @@ function removeString(id) {
   if (i >= 0) {
     if (state.strings[i].group) { disposeTree(state.strings[i].group); houseGroup.remove(state.strings[i].group); }
     state.strings.splice(i, 1);
+    const removed=new Set(state.designModel.panelPlacements.filter(p=>p.stringId===id).map(p=>p.id));
+    state.designModel.panelPlacements=state.designModel.panelPlacements.filter(p=>p.stringId!==id);
+    for(const circuit of state.designModel.circuits)circuit.panelIds=circuit.panelIds.filter(pid=>!removed.has(pid));
   }
   if (state.selectedId === id) state.selectedId = state.strings[0]?.id ?? null;
   buildHouse(); // dựng lại để nhãn diện tích của mái trống hiện lại
@@ -2873,6 +2958,7 @@ renderer.domElement.addEventListener("pointerleave", clearHover);
 
 renderer.domElement.addEventListener("pointerdown", (e) => {
   if (kitReadOnly) return;
+  if(designRuntime?.pointerDown(e))return;
   setPointer(e);
   raycaster.setFromCamera(pointer, camera);
   pointerDownTime = Date.now();
@@ -2929,6 +3015,7 @@ renderer.domElement.addEventListener("pointerdown", (e) => {
   }
 });
 renderer.domElement.addEventListener("pointermove", (e) => {
+  if(designRuntime?.pointerMove(e))return;
   if (!dragging) return;
   setPointer(e);
   raycaster.setFromCamera(pointer, camera);
@@ -2986,6 +3073,7 @@ renderer.domElement.addEventListener("pointermove", (e) => {
     const prev = { cx: dragging.str.cx, cy: dragging.str.cy };
     dragging.str.cx = rel.dot(dragging.slope.u);
     dragging.str.cy = rel.dot(dragging.slope.v);
+    designRuntime?.snapString(dragging.str,dragging.slope,e);
     clampString(dragging.str);
     const lay = layoutSlots(dragging.str.count, dragging.str.dir, dragging.slope, dragging.str.rot);
     if (!insideRoof(dragging.slope, dragging.str.cx, dragging.str.cy, lay, dragging.str.rot)
@@ -2998,6 +3086,7 @@ renderer.domElement.addEventListener("pointermove", (e) => {
 });
 window.addEventListener("pointerup", (e) => {
   if (kitReadOnly) return;
+  if(designRuntime?.pointerUp(e))return;
   if (e && e.pointerId != null) {
     try {
       if (renderer.domElement.hasPointerCapture(e.pointerId)) {
@@ -3011,7 +3100,7 @@ window.addEventListener("pointerup", (e) => {
     // nếu là click nhanh (không kéo) trên tấm pin của chuỗi ĐÃ ĐƯỢC CHỌN -> toggle ẩn/hiện tấm đó
     if (!pointerMoved && (Date.now() - pointerDownTime < 450) && clickedPanelInfo) {
       const { strId, slotIdx, wasSelected } = clickedPanelInfo;
-      if (wasSelected && slotIdx != null) {
+      if (wasSelected && slotIdx != null && designRuntime?.tool!=="select" && designRuntime?.tool!=="move") {
         const str = state.strings.find(s => s.id === strId);
         if (str) {
           if (!Array.isArray(str.disabled)) str.disabled = [];
@@ -3122,7 +3211,7 @@ function renderStringList() {
     if (dis > 0) txt += ` · (tắt ${dis} tấm)`;
     if (s.rot) txt += ` · xoay ${s.rot}°`;
     if (slope) {
-      const lay = layoutSlots(s.count, s.dir, slope, s.rot);
+      const lay = designStringLayout(s, slope);
       if (!lay.fits) txt += ` · ⚠ đặt ${s.count}, vừa ${lay.capacity}`;
     }
     d.textContent = txt;
@@ -3164,13 +3253,21 @@ function calcRackBOM() {
       });
     } else {
       // Standard flush-mount accessories are an explicit estimate (not a rendered steel rack).
-      const lay = layoutSlots(str.count, str.dir, slope, str.rot);
+      const lay = designStringLayout(str, slope);
       const rails = lay.rows * 2;
       total.rail3x6 += rails * (lay.totalU + 0.1);
       numFeet += rails * Math.max(2, Math.round(lay.totalU / 1.5) + 1);
       numEndClamps += lay.rows * 4;
       numMidClamps += Math.max(0, active - lay.rows) * 2;
     }
+  }
+  for(const row of calculateMemberBOM(state.designModel.members).rows){
+    if(row.material!=="steel")continue;
+    const q=row.section,w=q.width_mm,h=q.height_mm,t=q.thickness_mm;
+    const matches=(a,b,c)=>Math.abs(t-c)<1e-7&&((Math.abs(w-a)<1e-7&&Math.abs(h-b)<1e-7)||(Math.abs(w-b)<1e-7&&Math.abs(h-a)<1e-7));
+    if(matches(40,80,1.8))total.dam4x8+=row.lengthM;
+    else if(matches(30,60,1.4))total.rail3x6+=row.lengthM;
+    else if(matches(75,75,1.8)){total.cotD+=row.lengthM;numColumns++;}
   }
   const member = kind => ({ len: +total[kind].toFixed(1), bars: Math.ceil(total[kind] / 6) });
   return {
@@ -3350,6 +3447,7 @@ function buildReportFacts(nPanels) {
 // K4-mini: kiểm tra điện chuỗi — Voc lạnh không vượt MPPT max, Vmp nóng không tụt dưới MPPT min
 // (Voc lạnh = n×Voc×1.05 ứng Tmin ~10°C với hệ số nhiệt Voc −0.30%/°C; Vmp nóng = n×Vmp×0.88 ứng Tcell ~60°C)
 function stringElectricalCheck() {
+  if(state.designModel.circuits.length)return designCircuitCheck();
   const voc = Math.max(1, state.panelVoc ?? 52.66);
   const vmp = Math.max(1, state.panelVmp ?? 44.33);
   const hi = Math.max(1, state.mpptMax ?? 850);
@@ -3368,6 +3466,20 @@ function stringElectricalCheck() {
   return { overV, underV, worstV };
 }
 
+function designCircuitCheck(){
+  const active=new Set(),byString=new Map(),assigned=new Set();
+  for(const str of state.strings){
+    if(str.constraintInvalid)continue;
+    const ids=designStringLayout(str).slots.map((slot,i)=>({slot,id:`panel-${str.id}-${i}`})).filter(p=>!p.slot.disabled).map(p=>p.id);
+    byString.set(str.id,ids);ids.forEach(id=>active.add(id));
+  }
+  const circuits=state.designModel.circuits.map(c=>{c.panelIds.forEach(id=>assigned.add(id));return {id:c.name||c.id,n:c.panelIds.filter(id=>active.has(id)).length};});
+  for(const [id,ids]of byString){const rest=ids.filter(id=>!assigned.has(id));if(rest.length)circuits.push({id:`Cụm ${id} (chưa gán)`,n:rest.length});}
+  const overV=[],underV=[];let worstV=0;
+  for(const c of circuits){if(!c.n)continue;const hi=Math.round(c.n*state.panelVoc*1.05),lo=Math.round(c.n*state.panelVmp*.88);worstV=Math.max(worstV,hi);
+    if(hi>state.mpptMax)overV.push({id:c.id,v:hi,n:c.n});if(lo<state.mpptMin)underV.push({id:c.id,v:lo,n:c.n});}
+  return {overV,underV,worstV,unassignedPanelIds:[...active].filter(id=>!assigned.has(id))};
+}
 function syncOptTiltBadge() {
   const badge = $("optTiltBadge");
   if (!badge) return;
@@ -3458,7 +3570,7 @@ function renderSummary() {
   for (const s of state.strings) {
     const slope = slopeByKey(s.slopeKey);
     if (!slope) continue;
-    const lay = layoutSlots(s.count, s.dir, slope, s.rot);
+    const lay = designStringLayout(s, slope);
     if (!lay.fits) html += `<br>⚠ Chuỗi ${s.id}: ${slope.label} chỉ vừa <b>${lay.capacity}</b> tấm, đang đặt <b>${s.count}</b>`;
   }
 
@@ -3491,12 +3603,14 @@ function renderSummary() {
 function refreshAll() {
   renderPanelSpec();
   if(state.survey) rebuildStringGroups();
+  updateSun();buildSunPath();
   renderSurvey();
   renderStringList();
   renderSelField();
   renderSummary();
   renderSlopeOptions();
   rebuildPolyOutline(); // K6-P2: viền vùng mái đa giác bám theo mái hiện tại
+  designRuntime?.render();
   if (!applying) scheduleHistory();
 }
 
@@ -3516,6 +3630,8 @@ function clampNum(v, lo, hi, dflt) {
 function collectState() {
   return {
     v: 1,
+    designModel: normalizeDesignModel(state.designModel),
+    workspaceSettings:{...state.workspaceSettings},
     panelSpec: state.panelSpec ? {...getPanelSpec()} : null,
     panelSpecDraft: state.panelSpecDraft ? {...state.panelSpecDraft} : null,
     panelLmm: state.panelLmm, panelWmm: state.panelWmm, roofOverhang_m: state.roofOverhang_m, roofOverhangDraft: state.roofOverhangDraft,
@@ -3539,7 +3655,7 @@ function collectState() {
     targetKwp: (Number.isFinite(+state.targetKwp) && +state.targetKwp > 0) ? +state.targetKwp : null,
     newCount: state.newCount, dirChoice: state.dirChoice, slopeKey: state.slopeKey,
     strings: state.strings.map(s => ({
-      slopeKey: s.slopeKey, count: s.count, dir: s.dir, rot: s.rot,
+      id:s.id, slopeKey: s.slopeKey, count: s.count, dir: s.dir, rot: s.rot,
       cx: +s.cx.toFixed(3), cy: +s.cy.toFixed(3),
       disabled: Array.isArray(s.disabled) ? [...s.disabled] : [],
     })),
@@ -3552,6 +3668,8 @@ function applyState(d) {
   d=checked.data;
   const extension=readSurveyExtension(d);
   if(!extension.ok) {notify(extension.message,"warn");return false;}
+  state.designModel=d.designModel;
+  state.workspaceSettings={snapEnabled:true,snapStep:.05,nudgeStep:.1,...d.workspaceSettings};
   state.survey=extension.survey;state.externalDevices=extension.externalDevices;state.boqPanel=extension.boqPanel;
   state.customerInfo=null;
   state.panelSpec=d.panelSpec ? {...d.panelSpec} : null;
@@ -3560,7 +3678,7 @@ function applyState(d) {
   state.panelWmm=d.panelSpec?.width_mm ?? d.panelWmm ?? DEFAULTS.panelWmm;
   state.roofOverhang_m=d.roofOverhang_m==null?null:Number(d.roofOverhang_m);
   state.roofOverhangDraft=d.roofOverhangDraft==null?null:String(d.roofOverhangDraft).slice(0,100);
-  const validKeys = new Set(["trai", "phai", "bang", "bang-giua"]);
+  const validKeys = new Set(["trai", "phai", "bang", "bang-giua",...state.designModel.zones.map(z=>"zone:"+z.id)]);
   state.roofType = ROOF_TYPES.some(t => t.v === d.roofType) ? d.roofType : "ton";
   state.houseW = clampNum(d.houseW, 4, 30, 9);
   state.houseL = clampNum(d.houseL, 4, 30, 11);
@@ -3603,14 +3721,14 @@ function applyState(d) {
   state.strings = (Array.isArray(d.strings) ? d.strings : [])
     .filter(s => s && validKeys.has(s.slopeKey))
     .map((s, i) => ({
-      id: i + 1, slopeKey: s.slopeKey,
+      id: Number.isSafeInteger(s.id)&&s.id>0?s.id:i+1, slopeKey: s.slopeKey,
       count: Math.round(clampNum(s.count, 1, 1000, 1)),
       dir: s.dir === "ngang" ? "ngang" : "doc",
       rot: Math.round(clampNum(s.rot, 0, 350, 0)) % 360,
       cx: clampNum(s.cx, -60, 60, 0), cy: clampNum(s.cy, -60, 60, 0), group: null,
       disabled: [...new Set((Array.isArray(s.disabled) ? s.disabled : []).map(Number).filter(x => Number.isInteger(x) && x >= 0 && x < 1000))],
     }));
-  state.nextId = state.strings.length + 1;
+  state.nextId = Math.max(0,...state.strings.map(s=>s.id)) + 1;
   state.selectedId = state.strings[0]?.id ?? null;
   if(surveyReady && state.survey) {renderSurveyDevices();renderSurveyPhotos();}
   syncUIFromState();
@@ -3946,6 +4064,7 @@ window.addEventListener("keydown", (e) => {
   if ($("tourOverlay") && getComputedStyle($("tourOverlay")).display !== "none") return;
   const tag = (e.target?.tagName || "").toLowerCase();
   const typing = tag === "input" || tag === "textarea" || tag === "select" || e.target?.isContentEditable;
+  if(e.defaultPrevented)return;
   const mod = e.ctrlKey || e.metaKey;
   // a11y: .opt / .string-item là div role=button — Enter/Space kích hoạt như click
   if ((e.key === "Enter" || e.key === " ") && !typing) {
@@ -4279,7 +4398,7 @@ document.querySelectorAll("#dirOptions .opt").forEach(o => {
     // Cho đổi hướng phần đang vừa mái, giữ count gốc để khôi phục khi đủ sức chứa.
     // Vẫn chặn bố cục rỗng, vượt biên hoặc va chạm với chuỗi khác.
     str.dir = next;
-    const lay = layoutSlots(str.count, str.dir, slope, str.rot);
+    const lay = designStringLayout(str, slope);
     const p = clampSpot(slope, lay, str.cx, str.cy, str.rot);
     const bad = !lay.slots.length
       || !insideRoof(slope, p.cx, p.cy, lay, str.rot)
@@ -4581,6 +4700,7 @@ $("overlayToggleBtn").onclick = () => {
 
 // Vị trí mặt trời theo giờ (cùng công thức updateSun); đông chí: mặt trời thấp hơn ~20° so với ngày thường
 function sunDirAt(hour, winterSolstice) {
+  const measured=siteSunDirection(hour,winterSolstice?355:undefined);if(measured)return measured;
   const t = (hour - 6) / 12;
   const az = t * Math.PI;
   let alt = Math.sin(t * Math.PI) * THREE.MathUtils.degToRad(62);
@@ -4600,6 +4720,7 @@ function calcShadingLossPct() {
   if (_shadeCache.sig === sig) return _shadeCache.val;
   const obstacles = [];
   if (tumMeshGroup) obstacles.push(tumMeshGroup);
+  if(designGeometry)obstacles.push(...designGeometry.obstacles.filter(o=>o.blocksLight).map(o=>o.mesh).filter(Boolean));
   if (bonNuocGroup) obstacles.push(bonNuocGroup);
   houseGroup.traverse(o => { if (o.userData?.isTuongBao) obstacles.push(o); });
   let blocked = 0, total = 0;
@@ -4647,6 +4768,7 @@ function calcAnnualShading() {
   const latitude=measuredLat!==null&&Math.abs(measuredLat)<=90?measuredLat:16.3;
   const obstacles=[];
   if(tumMeshGroup)obstacles.push(tumMeshGroup);
+  if(designGeometry)obstacles.push(...designGeometry.obstacles.filter(o=>o.blocksLight).map(o=>o.mesh).filter(Boolean));
   if(bonNuocGroup)obstacles.push(bonNuocGroup);
   houseGroup.traverse(o=>{if(o.userData?.isTuongBao)obstacles.push(o);});
   houseGroup.updateMatrixWorld(true);
@@ -4682,13 +4804,14 @@ function calcAnnualShading() {
   // Screening assumption: diffuse light contributes 20% and remains unshaded.
   // Cap the published loss to the spec's 0–60% domain; expose saturation separately.
   const rawLossPct=total?blocked/total*80:0;
-  const value={lossPct:samplePanels?Math.min(60,Math.round(rawLossPct*10)/10):null,rawLossPct:Math.round(rawLossPct*10)/10,capped:rawLossPct>60,latitude,latitudeSource:measuredLat!==null&&Math.abs(measuredLat)<=90?"survey":"default",method:"monthly-clear-sky-direct-v1",representativeDays:12,diffuseFraction:.2,scope:"tum,water-tank,parapet",weatherData:false};
+  const value={lossPct:samplePanels?Math.min(60,Math.round(rawLossPct*10)/10):null,rawLossPct:Math.round(rawLossPct*10)/10,capped:rawLossPct>60,latitude,latitudeSource:measuredLat!==null&&Math.abs(measuredLat)<=90?"survey":"default",method:"monthly-clear-sky-direct-v1",representativeDays:12,diffuseFraction:.2,scope:"modelled-roofs-and-obstacles",weatherData:false};
   annualShadeCache={sig,value};return value;
 }
 
 // Chuẩn bị toàn bộ dữ liệu 3D (kWp, số tấm, BOM sắt thép, ảnh 3D snapshot, scene JSON)
 function prepareBaoGiaPayload() {
   const facts = buildReportFacts();
+  const delivery=normalizeDelivery(state.designModel.meta.delivery);
   const placed = facts.panels, kwp = facts.kwp;
   const obstacleWarnings = getObstacleGeometryWarnings();
   const bom = calcRackBOM();
@@ -4705,7 +4828,8 @@ function prepareBaoGiaPayload() {
     feet: bom.numFeet,
     midClamps: bom.numMidClamps,
     endClamps: bom.numEndClamps,
-    feetByType: bom.feetByType
+    feetByType: bom.feetByType,
+    designMembers: designGeometry?.memberRows||[]
   };
 
   const snapshots = captureStandardSnapshots();
@@ -4728,10 +4852,14 @@ function prepareBaoGiaPayload() {
     tilt: state.roofType === 'bang' ? state.rackTilt : state.roofAngle,
     w: state.houseW,
     l: state.houseL,
-    houseFootprintM2: +(state.houseW * state.houseL).toFixed(1),
+    houseFootprintM2: +(state.designModel.footprint?polygonMetrics(state.designModel.footprint).area:state.houseW*state.houseL).toFixed(2),
     roofPitchDeg: state.roofAngle,
     rackTiltDeg: state.roofType === 'bang' && state.mount === 'khungsat' ? state.rackTilt : null,
     bom: bomSummary,
+    equipmentLayout: {wall:delivery.wall,equipment:delivery.equipment},
+    equipmentBOM: equipmentBOM(delivery),
+    deliveryEstimate: estimateDelivery(delivery,facts),
+    equipmentPricingStatus: 'unmapped',
     solarFactorPct: Math.round(facts.solarFactor * 100), // hệ số đón nắng theo hướng×nghiêng — VCC dùng đối chiếu (nguồn sự thật sản lượng là bảng 63 tỉnh bên VCC)
     bifacialGainPct: facts.bifacialPct, // #2: +% mặt lưng tấm 2 mặt kính (khung mái bằng) — VCC tự quyết định có nhân vào sản lượng hay không
     shadingLossPct: facts.shadePct, // chỉ báo đông chí — VCC tự quyết, không trừ thẳng vào sản lượng năm
@@ -4810,12 +4938,13 @@ async function sendBaoGiaPayload(peer, origin) {
   salesKitTransferBusy = true;
   try {
     const payload = await stampDesign(prepareBaoGiaPayload());
-    peer.postMessage(payload, origin);
-    notify('✓ Đã gửi thiết kế 3D và BOM tới Báo Giá VCC.', 'ok');
+    if(designRuntime)designRuntime.sendTransfer(peer,origin,payload);
+    else peer.postMessage(payload, origin);
+    notify('Đã chuyển dữ liệu; đang chờ VCC xác nhận nhận và tính báo giá.', 'ok');
     return true;
   } catch (error) {
     console.warn('Không gửi được thiết kế sang Báo Giá VCC:', error);
-    notify('Chưa gửi được thiết kế 3D. Giữ nguyên bản vẽ; bấm chuyển lại để thử lần nữa.', 'warn');
+    notify('Chưa gửi được thiết kế 3D: '+(error.message||'Lỗi kết nối')+'. Bản vẽ được giữ trên máy.', 'warn');
     try { peer.postMessage({ type: 'VCC_SOLAR_3D_ERROR', schemaVersion: 1 }, origin); } catch { /* peer closed */ }
     return false;
   } finally {
@@ -4826,6 +4955,7 @@ async function sendBaoGiaPayload(peer, origin) {
 // Lắng nghe yêu cầu lấy dữ liệu từ Báo Giá VCC
 window.addEventListener("message", async (e) => {
   if (kitReadOnly) return;
+  if(designRuntime?.handleMessage(e))return;
   if (window.parent !== window && e.origin === getVccPeerOrigin() && e.source === window.parent
     && e.data?.type === 'VCC_PUBLIC_SCENE' && e.data.schemaVersion === 1) {
     if (applyState(e.data.scene3d)) {
@@ -5071,7 +5201,7 @@ function salesKitSnapshotDataUrl(source, role) {
 }
 
 // Chụp ảnh độ phân giải cao cho một góc camera cụ thể
-function captureSnapshotForView(viewType, customTitle) {
+function captureSnapshotForView(viewType, customTitle, options={}) {
   const hidden = [];
   if (ridgeHandle && ridgeHandle.visible) { ridgeHandle.visible = false; hidden.push(ridgeHandle); }
   for (const s of state.strings) {
@@ -5085,6 +5215,8 @@ function captureSnapshotForView(viewType, customTitle) {
   // cung đường nắng + khung hover cũng là nét tham chiếu — không vào ảnh khách
   if (sunPathGroup && sunPathGroup.visible) { sunPathGroup.visible = false; hidden.push(sunPathGroup); }
   if (hoverBox.visible) { hoverBox.visible = false; hidden.push(hoverBox); }
+
+  if(options.cleanMeasurements)for(const group of roofDimGroups)if(group.visible){group.visible=false;hidden.push(group);}
 
   const prevPos = camera.position.clone();
   const prevTarget = controls.target.clone();
@@ -5120,7 +5252,7 @@ function captureSnapshotForView(viewType, customTitle) {
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, out.width, out.height);
   ctx.drawImage(renderer.domElement, 0, 0);
-  drawWatermark(out, ctx, customTitle);
+  if(options.watermark!==false)drawWatermark(out, ctx, customTitle);
 
   for (const o of hidden) o.visible = true;
 
@@ -5309,7 +5441,7 @@ function renderPlanCanvas() {
 }
 
 // Tự động chụp bộ 4 bức ảnh phối cảnh chuẩn để nhúng trang trọng vào Báo Giá PDF
-function captureStandardSnapshots() {
+function captureStandardSnapshots(options={}) {
   if (getObstacleGeometryWarnings().length) return [];
   const snaps = [];
   const previousSize = renderer.getSize(new THREE.Vector2());
@@ -5320,13 +5452,14 @@ function captureStandardSnapshots() {
     renderer.setPixelRatio(1); renderer.setSize(1600, 1100, false);
     camera.aspect = 1600 / 1100; camera.updateProjectionMatrix();
     // 1. Góc nhìn phối cảnh 3D thực tế
-    const snap1 = captureSnapshotForView("iso", "1. Phối Cảnh Toàn Cảnh 3D");
+    const snap1 = captureSnapshotForView("iso", "1. Phối Cảnh Toàn Cảnh 3D", options);
     snaps.push({
       id: "snap_iso",
       title: "1. Phối Cảnh Toàn Cảnh 3D",
       desc: "Toàn cảnh góc nghiêng thực tế giàn pin trên mái nhà",
       dataUrl: snap1
     });
+    if(options.onlyPrimary)return snaps;
 
     // 2. Mặt bằng 2D nhìn từ trên xuống
     const snap2 = captureSnapshotForView("top", "2. Mặt Bằng Bố Trí Giàn Pin (Top View)");
@@ -5709,7 +5842,7 @@ const SCENE_NUMBER_RANGES={houseW:[4,30],houseL:[4,30],roofAngle:[10,45],midFlat
 const surveyClone=value=>JSON.parse(JSON.stringify(value));
 const surveyText=(value,max=2000)=>typeof value==="string"?value.slice(0,max):"";
 const surveyEsc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const surveyNumber=value=>(typeof value==="number"||typeof value==="string"&&value.trim()!=="")&&Number.isFinite(Number(value))?Number(value):null;
+function surveyNumber(value){return (typeof value==="number"||typeof value==="string"&&value.trim()!=="")&&Number.isFinite(Number(value))?Number(value):null;}
 const surveyMoney=value=>(Number.isFinite(value)?value:0).toLocaleString("vi-VN")+" ₫";
 const surveyId=()=>crypto.randomUUID?crypto.randomUUID():"item-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
 function newSurvey(){
@@ -5720,6 +5853,17 @@ function validateImportedScene(source){
   const bad=message=>({ok:false,message});
   if(!source||typeof source!=="object"||Array.isArray(source))return bad("LINK_BAD: Dữ liệu không phải thiết kế.");
   const d={...source},adjustments=[];
+  try{d.designModel=normalizeDesignModel(d.designModel);}catch(error){return bad("DESIGN_MODEL: "+error.message);}
+  if(d.designModel.meta.delivery!==undefined){
+    try{d.designModel.meta.delivery=normalizeDelivery(d.designModel.meta.delivery);estimateDelivery(d.designModel.meta.delivery);}
+    catch(error){return bad("DELIVERY: "+error.message);}
+  }
+  if(d.designModel.footprint && d.roofType!=="bang")return bad("DESIGN_MODEL: Hình mái đo độc lập yêu cầu mái bằng; chọn từng vùng để dựng mặt dốc.");
+  const sceneSlopeKeys=new Set([...SURVEY_FACES,...d.designModel.zones.map(z=>"zone:"+z.id)]);
+  if(d.workspaceSettings!=null){
+    if(typeof d.workspaceSettings!=="object"||Array.isArray(d.workspaceSettings))return bad("WORKSPACE: Cấu hình công cụ không hợp lệ.");
+    for(const key of ["snapStep","nudgeStep"])if(d.workspaceSettings[key]!=null&&(!Number.isFinite(d.workspaceSettings[key])||d.workspaceSettings[key]<=0||d.workspaceSettings[key]>10))return bad("WORKSPACE: Bước dịch/bắt điểm phải >0 và ≤10 m.");
+  }
   if(d.panelSpec!=null){const message=panelSpecProblem(d.panelSpec);if(message)return bad("PANEL_SPEC: "+message);d.panelSpec={...d.panelSpec};}
   if(d.panelSpecDraft!=null&&(typeof d.panelSpecDraft!=="object"||Array.isArray(d.panelSpecDraft)))return bad("PANEL_SPEC: Thông số tấm đang nhập không hợp lệ.");
   if(d.roofOverhang_m!=null&&(surveyNumber(d.roofOverhang_m)===null||Number(d.roofOverhang_m)<0||Number(d.roofOverhang_m)>.8))return bad("NUM_RANGE: Độ nhô mái phải từ 0 đến 0,8 m.");
@@ -5744,10 +5888,17 @@ function validateImportedScene(source){
   if(d.strings!==undefined&&(!Array.isArray(d.strings)||d.strings.length>200))return bad("STR_GEOMETRY: Dữ liệu chuỗi quá lớn/không hợp lệ.");
   d.strings=(d.strings||[]).map(v=>v&&typeof v==="object"?{...v}:null);
   for(const [i,str]of d.strings.entries()){
-    if(!str||!SURVEY_FACES.includes(str.slopeKey))return bad("STR_GEOMETRY: Mặt mái không hợp lệ; không tự xóa chuỗi.");
+    if(!str||!sceneSlopeKeys.has(str.slopeKey))return bad("STR_GEOMETRY: Mặt mái không hợp lệ; không tự xóa chuỗi.");
     for(const [key,lo,hi,int]of [["count",1,1000,true],["rot",0,350,true],["cx",-60,60,false],["cy",-60,60,false]])if(!normalize(str,key,lo,hi,`Chuỗi ${i+1} ${key}`,int))return bad("NUM_FINITE: Chuỗi "+(i+1)+" "+key);
     if(str.disabled!=null&&(!Array.isArray(str.disabled)||str.disabled.some(n=>!Number.isInteger(n)||n<0||n>=(str.count??1))))return bad("STR_GEOMETRY: Chỉ số tấm tắt không hợp lệ; không tự xóa tấm.");
   }
+  const stringIds=new Set();
+  for(let i=0;i<d.strings.length;i++){
+    const str=d.strings[i];const sid=str.id??i+1;
+    if(!Number.isSafeInteger(sid)||sid<=0||stringIds.has(sid))return bad("STR_GEOMETRY: ID cụm bị trùng hoặc không hợp lệ.");
+    str.id=sid;stringIds.add(sid);
+  }
+  if(d.designModel.panelPlacements.some(p=>!d.strings.some(s=>s.id===p.stringId&&p.slotIndex<s.count)))return bad("DESIGN_MODEL: Vị trí tấm tham chiếu cụm/ô không tồn tại.");
   if(d.roofPoly!=null&&!normalizeRoofPoly(d.roofPoly))return bad("STR_GEOMETRY: Đa giác mái không hợp lệ.");
   return {ok:true,data:d,adjustments};
 }
@@ -5769,7 +5920,7 @@ function readSurveyExtension(d){
   for(const key of ["technicalApproval","surveyLocation","faces","inverterLocation","cabinetLocation","meterInfo"])if(!raw[key]||typeof raw[key]!=="object"||Array.isArray(raw[key]))return bad("Nhóm không hợp lệ: "+key);
   for(const key of ["surveyorName","surveyDate","roofMaterial","roofCondition","roofConditionNote","surveyNotes"])clean[key]=surveyText(raw[key],key==="surveyNotes"?2000:500);
   for(const key of ["technicalApproval","surveyLocation","inverterLocation","cabinetLocation","meterInfo"])for(const prop of Object.keys(clean[key]))if(Object.hasOwn(raw[key],prop))clean[key][prop]=raw[key][prop];
-  if(Object.keys(raw.faces).some(k=>!SURVEY_FACES.includes(k)))return bad("Mặt mái không hợp lệ.");
+  if(Object.keys(raw.faces).some(k=>![...SURVEY_FACES,...(d.designModel?.zones||[]).map(z=>"zone:"+z.id)].includes(k)))return bad("Mặt mái không hợp lệ.");
   for(const [key,face]of Object.entries(raw.faces)){
     if(!face||typeof face!=="object"||Array.isArray(face))return bad("Số đo mặt mái không hợp lệ.");
     clean.faces[key]={selected:!!face.selected,hasObstacle:!!face.hasObstacle,slopeW_m:face.slopeW_m??null,slopeL_m:face.slopeL_m??null,slopeAngle_deg:face.slopeAngle_deg??null};
@@ -6098,15 +6249,17 @@ $("panelSpecEditor").addEventListener("input",e=>{
   if(e.target.id!=="panelConfirmedInput")$("panelConfirmedInput").checked=false;
   state.panelSpecDraft=readPanelForm();renderPanelSpec();if(state.survey)state.survey.status="draft";refreshAll();saveAuto();
 });
-$("panelSpecApply").onclick=()=>{
-  const p=readPanelForm(),message=panelSpecProblem(p);
-  if(message){state.panelSpecDraft=p;renderPanelSpec();$("panelSpecError").focus();saveAuto();return;}
-  if(state.strings.length&&(p.length_mm!==state.panelLmm||p.width_mm!==state.panelWmm)&&!confirm("Đổi kích thước tấm sẽ kiểm tra và xếp lại các chuỗi; số tấm vừa mái có thể giảm. Áp dụng thông số mới?"))return;
+function applyPanelSpec(p){
+  const message=panelSpecProblem(p);
+  if(message){state.panelSpecDraft=p;renderPanelSpec();$("panelSpecError").focus();saveAuto();return false;}
+  if(state.strings.length&&(p.length_mm!==state.panelLmm||p.width_mm!==state.panelWmm)&&!confirm("Đổi kích thước tấm sẽ kiểm tra và xếp lại các chuỗi; số tấm vừa mái có thể giảm. Áp dụng thông số mới?"))return false;
   recordHistory();
   state.panelSpec={...p};state.panelSpecDraft=null;state.panelLmm=p.length_mm;state.panelWmm=p.width_mm;state.panelVoc=p.voc_v;state.panelVmp=p.vmp_v;
   if(state.survey)state.survey.status="draft";
   buildHouse();syncElecControls();syncTargetKwpFromCount();refreshAll();recordHistory();saveAuto();notify("Đã áp dụng tấm "+p.watt_wp+" Wp; kiểm tra lại bố trí và điện chuỗi.","ok");
-};
+  return true;
+}
+$("panelSpecApply").onclick=()=>applyPanelSpec(readPanelForm());
 $("roofOverhangInput").addEventListener("change",()=>{
   const el=$("roofOverhangInput"),n=el.value===""?null:surveyNumber(el.value);
   if(el.value!==""&&(n===null||n<0||n>.8)){state.roofOverhangDraft=el.value;$("roofOverhangError").textContent="NUM_RANGE: Nhập độ nhô mái từ 0 đến 0,8 m.";el.setAttribute("aria-invalid","true");saveAuto();return;}
@@ -6363,10 +6516,23 @@ window.__solar = {
   getHistory: () => ({ hist, histIdx }),
   dimShown: () => dimShown,
   roofDimGroups: () => roofDimGroups,
-  prepareBaoGiaPayload, buildReportFacts, captureSnapshotForView,
+  prepareBaoGiaPayload, buildReportFacts, captureSnapshotForView, applyPanelSpec,
   validateSurvey, getSurveyBoq, surveyPayload, ensureSurveyValid, readSharedSceneHash, saveAuto, renderSurvey, newSurvey,
   textures: () => renderer.info.memory,
+  designStringLayout, slopeByKey, selectString, removeString, getVccPeerOrigin, openBaoGia:handleTransferToBaoGia, recordHistory, scheduleHistory, rebuildStringGroups, makeStringMesh,
+  syncUIFromState, clampString, slopeMargin, otherFootprints, stringFootprint, pointInRoof, normalizedDisabled,
+  getDesignGeometry:()=>designGeometry, getDesignRuntime:()=>designRuntime,
+  resetDesignHistory(){clearTimeout(histTimer);hist=[];histIdx=-1;recordHistory();},
+  openProjectCloud(){
+    const peer=(window.parent!==window?window.parent:null)||(window.opener&&!window.opener.closed?window.opener:null)||(salesKitTransferWindow&&!salesKitTransferWindow.closed?salesKitTransferWindow:null);
+    if(peer){peer.focus?.();peer.postMessage({type:'VCC_PROJECT_CLOUD_REQUEST',schemaVersion:1},getVccPeerOrigin());return true;}
+    salesKitTransferWindow=window.open(getVccPeerOrigin()+'/?from=ve3d&projectCloud=1#/builder','_blank');
+    if(!salesKitTransferWindow)throw Error('Trình duyệt chặn mở VCC. Cho phép cửa sổ bật lên rồi thử lại.');return true;
+  },
+  isVccPeer(event){return event.origin===getVccPeerOrigin()&&((window.parent!==window&&event.source===window.parent)||event.source===window.opener||event.source===salesKitTransferWindow);},
 };
+if(!kitReadOnly)designRuntime=createDesignRuntime(window.__solar);
+window.__solar.design=designRuntime;
 </script>
 </body>
 </html>

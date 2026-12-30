@@ -1,0 +1,142 @@
+{
+  "id": "sigenstor-neo",
+  "brand": "Sigenergy",
+  "title": "Sigen NEO all-in-one",
+  "subtitle": "SigenStor Neo · EC + BAT + đế",
+  "type": "sigen",
+  "category": "Hệ lưu trữ tích hợp",
+  "badge": "3 phần trong 1 model",
+  "dimensions_mm": [
+    800,
+    705,
+    235
+  ],
+  "dimension_label": "Cấu hình 1 EC + 1 BAT + đế",
+  "power_label": "Một cấu hình ngoại hình",
+  "sources": [
+    {
+      "document_id": "doc-063-annex-4-installation-manual-neo-sp",
+      "name": "ANNEX 4 INSTALLATION MANUAL (NEO SP).pdf",
+      "pages": [
+        1,
+        18,
+        19,
+        26,
+        27,
+        28,
+        29
+      ],
+      "purpose": "Manual 1 pha V01 ngày 22/07/2026: kích thước, chân đế, lắp chồng",
+      "sha256": "f736fe270bbb935abae7207d40ec94785fa94c7dc65128a6049394f0c3ab06b9",
+      "relative": "SIGENERGY 2026\\ANNEX 4 INSTALLATION MANUAL (NEO SP).pdf"
+    },
+    {
+      "document_id": "doc-064-annex-4-installation-manual-neo-tp",
+      "name": "ANNEX 4 INSTALLATION MANUAL (NEO TP).pdf",
+      "pages": [
+        18
+      ],
+      "purpose": "Đối chiếu hình 3 pha",
+      "sha256": "b1e8e4fee41e6ae092a430b44cf9cd1a53779e1009ada186887e19effc71a9d3",
+      "relative": "SIGENERGY 2026\\ANNEX 4 INSTALLATION MANUAL (NEO TP).pdf"
+    },
+    {
+      "document_id": "doc-066-sigenergy-sigenstor-neo-main-slide-vn",
+      "name": "Sigenergy Sigenstor NEO Main Slide (VN).pdf",
+      "pages": [
+        3,
+        5
+      ],
+      "purpose": "Hình sản phẩm, cấu trúc mô-đun, Smart Port",
+      "sha256": "523273ee77080409c3136502cc3b184d6dcb4dd265e958c7115c501315ae80de",
+      "relative": "SIGENERGY 2026\\Sigenergy Sigenstor NEO Main Slide (VN).pdf"
+    },
+    {
+      "document_id": "doc-035-tv-sigenstor-neo-flyer-02072026-w-o-datasheet",
+      "name": "TV - SigenStor NEO FLYER  02072026 (w.o datasheet).pdf",
+      "pages": [
+        1,
+        2
+      ],
+      "purpose": "Ảnh bộ SigenStor Neo",
+      "sha256": "2dfa394de8e73dafc7d1953d771b9126e23dbeb1824193daf6e8a03c902bed1d",
+      "relative": "SIGENERGY 2026\\001 Brochure (VietNam)\\TV - SigenStor NEO FLYER  02072026 (w.o datasheet).pdf"
+    }
+  ],
+  "facts": [
+    {
+      "label": "Cấu hình mô hình",
+      "value": "1 Energy Controller + 1 Battery + chân đế; các phần tách thành group trong cùng GLB",
+      "source": "Phạm vi anh chốt + UM p18, p26–29"
+    },
+    {
+      "label": "Kích thước từng phần",
+      "value": "Rộng 800 mm; EC cao 360 mm; BAT cao 295 mm; đế cao 50 mm",
+      "source": "UM p18"
+    },
+    {
+      "label": "Chiều sâu dùng dựng",
+      "value": "235 mm gồm cánh tản nhiệt theo manual; slide giới thiệu ghi 240 mm",
+      "source": "UM p18 / slide p3"
+    },
+    {
+      "label": "Cấu hình pin trong tài liệu",
+      "value": "Pin 6.0 / 8.0; ghép 1–6 khối trên sàn; chưa khóa dung lượng cho hình đại diện",
+      "source": "Slide p3 / UM p26"
+    },
+    {
+      "label": "Lắp đặt",
+      "value": "Đứng sàn tối đa 6 BAT; treo tường tối đa 3 BAT theo manual đã cung cấp",
+      "source": "UM p26"
+    },
+    {
+      "label": "Nhận diện",
+      "value": "Mặt hiển thị tròn, thân trắng, gân hông dọc; có Smart Port trong tài liệu giới thiệu",
+      "source": "Slide p3, p5"
+    }
+  ],
+  "remember": [
+    "Bộ NEO trong thư viện là một model; EC, BAT, Base là ba group để tiện hoạt ảnh tách lớp.",
+    "Một khối BAT trong hình chỉ đại diện ngoại hình; không gắn nhãn kWh khi chưa chọn đúng dung lượng.",
+    "Không nhầm SigenStor NEO với SigenStor đời trước hoặc bộ EC + pin datasheet 6/10 kWh khác.",
+    "Chọn chiều sâu 235 mm theo manual; giữ khác biệt 240 mm trong slide.",
+    "Giá góc treo tường cao 200 mm trong hình p18 không phải chiều cao chân đế; đế là 50 mm."
+  ],
+  "ideas": [
+    "Tách lớp ba phần biến tần – pin – chân đế để giải thích all-in-one.",
+    "Minh họa mở rộng pin theo số mô-đun bằng hoạt ảnh, từ cùng một asset.",
+    "Giải thích hệ gọn và cổng kết nối dựa trên tài liệu đúng dòng NEO."
+  ],
+  "limits": [
+    "Vị trí phụ kiện, gân hông, chân tăng chỉnh và vòng LED được dựng theo ảnh, không phải CAD.",
+    "Không dựng linh kiện bên trong hoặc khẳng định dung lượng/công suất cho bộ minh họa.",
+    "Chưa dùng model để tính khoảng hở hay thiết kế đấu nối; xem manual đúng cấu hình."
+  ],
+  "variants": "Giữ một bộ 1 EC + 1 BAT + đế; khác biệt 1/3 pha, công suất và số BAT nằm trong note.",
+  "note_path": "models/sigenstor-neo/NOTE.md",
+  "glb_path": "models/sigenstor-neo/sigenstor-neo.glb",
+  "preview_path": "models/sigenstor-neo/preview.png",
+  "status": "rendered_and_glb_roundtrip_checked; new designs await user visual review",
+  "validation": {
+    "id": "sigenstor-neo",
+    "bytes": 6430992,
+    "dimensions_mm": [
+      800.000011920929,
+      705.0000069588424,
+      235.0000001400709
+    ],
+    "meshes": 146,
+    "expected_dimensions_mm": [
+      800,
+      705,
+      235
+    ],
+    "max_envelope_difference_mm": 1.1920928955078125e-05,
+    "envelope_check": "PASS"
+  },
+  "sha256_glb": "8deff52769e813acdb5295ae89af2e5f0526f6bb0a5f01d4e76be4a59c3a6208",
+  "import_provenance": {
+    "project": "Nắng Kể Chuyện",
+    "source_metadata_sha256": "4c326daab7fff40285a8d62ab773c25f89da6a193a91a4154b4ab126f9628186"
+  }
+}

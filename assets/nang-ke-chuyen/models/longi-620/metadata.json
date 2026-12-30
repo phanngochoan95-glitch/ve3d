@@ -1,0 +1,118 @@
+{
+  "id": "longi-620",
+  "brand": "LONGi",
+  "title": "LONGi 620 W",
+  "subtitle": "Hi-MO 7 · LR8-66HGD-620M",
+  "type": "panel620",
+  "category": "Tấm quang điện",
+  "badge": "Thông số STC riêng model",
+  "dimensions_mm": [
+    1134,
+    2382,
+    30
+  ],
+  "dimension_label": "Rộng × dài × dày khung",
+  "power_label": "620 Wp · Hi-MO 7",
+  "sources": [
+    {
+      "document_id": "doc-020-longi-620wp-hdg-2-mat-kinh",
+      "name": "Longi 620Wp HDG 2 mặt kính.pdf",
+      "pages": [
+        1,
+        2
+      ],
+      "purpose": "Datasheet LR8-66HGD 595–625M, bản 20240705V03",
+      "sha256": "ce058a71e25d68375fe6a8097ecd1b34e18fbb4ed0a7d8ff7ba826235c16f1d5",
+      "relative": "Longi 620 và 650\\Longi 620Wp HDG 2 mặt kính.pdf"
+    },
+    {
+      "document_id": "doc-016-2-installation-manual-for-longi-solar-pv-modules-dgbg-only-v3-1-202511",
+      "name": "2.Installation Manual for LONGi Solar PV Modules（DGBG Only）V3.1 202511.pdf",
+      "pages": [],
+      "purpose": "Manual chung: chỉ dùng sau khi đối chiếu bảng áp dụng model",
+      "sha256": "42912ee8ebead11075635d77a1d4546794dd9b83ac71d634932630c65e93d48d",
+      "relative": "Longi 620 và 650\\2.Installation Manual for LONGi Solar PV Modules（DGBG Only）V3.1 202511.pdf"
+    }
+  ],
+  "facts": [
+    {
+      "label": "Model đại diện",
+      "value": "LR8-66HGD-620M, Hi-MO 7, HPDC",
+      "source": "DS p1–2"
+    },
+    {
+      "label": "Kích thước / khối lượng",
+      "value": "2382 × 1134 × 30 mm; 33,5 kg",
+      "source": "DS p2"
+    },
+    {
+      "label": "Cell / kính",
+      "value": "132 half-cell (6 × 22); kính kép 2,0 + 2,0 mm",
+      "source": "DS p2"
+    },
+    {
+      "label": "Điện STC – 620 W",
+      "value": "Voc 48,78 V; Isc 16,05 A; Vmp 40,91 V; Imp 15,16 A",
+      "source": "DS p2, cột 620M"
+    },
+    {
+      "label": "Hiệu suất model",
+      "value": "23,0% ở STC; không dùng 23,1% của bản 625 W",
+      "source": "DS p2"
+    },
+    {
+      "label": "Hệ số nhiệt",
+      "value": "Pmax −0,280%/°C; Voc −0,230%/°C; Isc +0,045%/°C",
+      "source": "DS p2"
+    },
+    {
+      "label": "Hộp nối / điện áp hệ thống",
+      "value": "IP68; ba diode; tối đa DC 1500 V",
+      "source": "DS p2"
+    }
+  ],
+  "remember": [
+    "Đây là tấm 620 W đúng file trong kho: LR8-66HGD, không đổi tên thành Hi-MO X10.",
+    "Ghi rõ 620 Wp là công suất STC; sản lượng thực tế phụ thuộc điều kiện.",
+    "Hai mặt kính khác khái niệm tỷ lệ tăng sản lượng mặt sau.",
+    "STC và NOCT là hai điều kiện khác nhau; không trộn các cột.",
+    "Bảng rear gain trong datasheet lấy bản 610 W làm tham chiếu, không phải số đo của tấm 620 W."
+  ],
+  "ideas": [
+    "Đặt tấm 620 cạnh 650 để so sánh cùng kích thước khung nhưng khác công suất/công nghệ.",
+    "Xoay mặt sau để chỉ kính kép, hộp nối và dây.",
+    "Minh họa Voc/MPPT bằng thông số riêng 620M khi viết nội dung kỹ thuật."
+  ],
+  "limits": [
+    "Khung/cell bố trí theo bản vẽ; đường dẫn dây, đầu MC4 và vi hình cell được giản lược.",
+    "Model dùng kích thước khung; dây được minh họa trong mặt sau, không đại diện độ dài cắt cáp.",
+    "Không gán kết quả phát điện thực tế hoặc chứng nhận thiết kế cơ khí từ model 3D."
+  ],
+  "variants": "Chỉ 620M trong dải 595–625M, không dựng riêng mọi mức W.",
+  "note_path": "models/longi-620/NOTE.md",
+  "glb_path": "models/longi-620/longi-620.glb",
+  "preview_path": "models/longi-620/preview.png",
+  "status": "rendered_and_glb_roundtrip_checked; new designs await user visual review",
+  "validation": {
+    "id": "longi-620",
+    "bytes": 985016,
+    "dimensions_mm": [
+      1134.0000001043081,
+      2382.000000104308,
+      29.99999966219766
+    ],
+    "meshes": 22,
+    "expected_dimensions_mm": [
+      1134,
+      2382,
+      30
+    ],
+    "max_envelope_difference_mm": 3.378023407663022e-07,
+    "envelope_check": "PASS"
+  },
+  "sha256_glb": "304f776b3ac60365156f5aee6a14f5226e746776fa7b092bf61906abb1b9b5b0",
+  "import_provenance": {
+    "project": "Nắng Kể Chuyện",
+    "source_metadata_sha256": "e5f3c95490cc9ca3bb2a948cc942fa26754a12cc6ff2013fba26e7f7d5b50bdc"
+  }
+}
