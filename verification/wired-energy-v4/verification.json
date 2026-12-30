@@ -1,0 +1,560 @@
+{
+  "checkedAt": "2026-12-30T10:11:52.224Z",
+  "branch": "feat/wired-energy-experience",
+  "nodeTests": {
+    "passed": 35,
+    "total": 35,
+    "passedRun": true
+  },
+  "http": {
+    "passed": 46,
+    "total": 46,
+    "results": [
+      {
+        "path": "index.html",
+        "status": 200,
+        "bytes": 395025,
+        "sha256": "5d6db3afe5c1a86c295318fc7beb5c86c4424ab3feffd2d9c1b28a9e29736f4d",
+        "servedSha256": "5d6db3afe5c1a86c295318fc7beb5c86c4424ab3feffd2d9c1b28a9e29736f4d",
+        "contentType": "text/html; charset=utf-8",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "energy-experience.js",
+        "status": 200,
+        "bytes": 44490,
+        "sha256": "0bc4445913351114ee7d66a9db1ff487890d69ebd71b87ba1d4a0303e5b16063",
+        "servedSha256": "0bc4445913351114ee7d66a9db1ff487890d69ebd71b87ba1d4a0303e5b16063",
+        "contentType": "text/javascript",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "energy-experience.css",
+        "status": 200,
+        "bytes": 24077,
+        "sha256": "9115169075fb8578b9a74ba5688ac849c387c90ae000ee6fadbdb5e33103ee53",
+        "servedSha256": "9115169075fb8578b9a74ba5688ac849c387c90ae000ee6fadbdb5e33103ee53",
+        "contentType": "text/css",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "energy-scene.js",
+        "status": 200,
+        "bytes": 29606,
+        "sha256": "704956ce7d4e1773bbe0d632dd31fe417ed482148cef00bb3cf4f2ce78a2a614",
+        "servedSha256": "704956ce7d4e1773bbe0d632dd31fe417ed482148cef00bb3cf4f2ce78a2a614",
+        "contentType": "text/javascript",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "energy-house.js",
+        "status": 200,
+        "bytes": 11281,
+        "sha256": "7754f324fd3a519d1c2bd563bbeeebfd188fcb74aba26e39a1e9ea9c5a46edb0",
+        "servedSha256": "7754f324fd3a519d1c2bd563bbeeebfd188fcb74aba26e39a1e9ea9c5a46edb0",
+        "contentType": "text/javascript",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "energy-house-loads.js",
+        "status": 200,
+        "bytes": 1358,
+        "sha256": "6e9ddd22aff52a556dd68757abbe54be9a9e6586f2d4c9af8cda1e8ea14640a2",
+        "servedSha256": "6e9ddd22aff52a556dd68757abbe54be9a9e6586f2d4c9af8cda1e8ea14640a2",
+        "contentType": "text/javascript",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "energy-layout.js",
+        "status": 200,
+        "bytes": 1238,
+        "sha256": "cd4559181e334060e6bbd311fa99c77a7fb422be64ad42d5f91c2509b4fe8e4c",
+        "servedSha256": "cd4559181e334060e6bbd311fa99c77a7fb422be64ad42d5f91c2509b4fe8e4c",
+        "contentType": "text/javascript",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "energy-model.js",
+        "status": 200,
+        "bytes": 8068,
+        "sha256": "8af29c4da33b4017b38664297706b8fbc1d067175fb834b475105d77fb7a9e28",
+        "servedSha256": "8af29c4da33b4017b38664297706b8fbc1d067175fb834b475105d77fb7a9e28",
+        "contentType": "text/javascript",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "energy-equipment.js",
+        "status": 200,
+        "bytes": 7254,
+        "sha256": "aad408c3d62bbd02e80d2e094474121dbe281983b9fb4e8781272d9f81c97e9a",
+        "servedSha256": "aad408c3d62bbd02e80d2e094474121dbe281983b9fb4e8781272d9f81c97e9a",
+        "contentType": "text/javascript",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "energy-wiring.js",
+        "status": 200,
+        "bytes": 1481,
+        "sha256": "89fd33dfe84ccd6aa367dce75b20d49c3be1f393c155af5fdfb5bcf725d08593",
+        "servedSha256": "89fd33dfe84ccd6aa367dce75b20d49c3be1f393c155af5fdfb5bcf725d08593",
+        "contentType": "text/javascript",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "energy-weather.js",
+        "status": 200,
+        "bytes": 4287,
+        "sha256": "eba98b4548fc98552ca1bc84841f58baa9c141a1349f841d84428726dfeeff4e",
+        "servedSha256": "eba98b4548fc98552ca1bc84841f58baa9c141a1349f841d84428726dfeeff4e",
+        "contentType": "text/javascript",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "assets/equipment/catalog.json",
+        "status": 200,
+        "bytes": 20333,
+        "sha256": "8b4270450dcfc953271362ea81dbfb36bb5a8f7cb44dc35a0b2986ccfa4ffc48",
+        "servedSha256": "8b4270450dcfc953271362ea81dbfb36bb5a8f7cb44dc35a0b2986ccfa4ffc48",
+        "contentType": "application/json",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "vendor/three/addons/loaders/GLTFLoader.js",
+        "status": 200,
+        "bytes": 108522,
+        "sha256": "d073b438e6a07e1359741dd5d6c76c953420cc0d4fd84eb1bdde94315540e6a3",
+        "servedSha256": "d073b438e6a07e1359741dd5d6c76c953420cc0d4fd84eb1bdde94315540e6a3",
+        "contentType": "text/javascript",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "vendor/three/addons/utils/BufferGeometryUtils.js",
+        "status": 200,
+        "bytes": 31906,
+        "sha256": "9be041e96308775d00e2695cc607645b9a9b64fd7c0e759dd8f7c00a8d92becb",
+        "servedSha256": "9be041e96308775d00e2695cc607645b9a9b64fd7c0e759dd8f7c00a8d92becb",
+        "contentType": "text/javascript",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "assets/equipment/solax-x1-hyb-lv/solax-x1-hyb-lv.glb",
+        "status": 200,
+        "bytes": 5176588,
+        "sha256": "abb9589edfefe5f0f0ac691be38d1b5f2f09cd21b6b792806e58e1daa4831ffd",
+        "servedSha256": "abb9589edfefe5f0f0ac691be38d1b5f2f09cd21b6b792806e58e1daa4831ffd",
+        "contentType": "application/octet-stream",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "assets/equipment/solax-x1-hyb-lv/preview.png",
+        "status": 200,
+        "bytes": 55426,
+        "sha256": "a204813e668b3c0c6a3c49231b0e15642916c4ec51145e30c53a3a848f05362c",
+        "servedSha256": "a204813e668b3c0c6a3c49231b0e15642916c4ec51145e30c53a3a848f05362c",
+        "contentType": "image/png",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "assets/equipment/solax-x1-hyb-lv/NOTE.html",
+        "status": 200,
+        "bytes": 4625,
+        "sha256": "e084bc96edd076fedf6c48c7295c2722a18e7f5c764b440a8c8dcabb4de4e8a4",
+        "servedSha256": "e084bc96edd076fedf6c48c7295c2722a18e7f5c764b440a8c8dcabb4de4e8a4",
+        "contentType": "text/html; charset=utf-8",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "assets/equipment/solax-x1-hyb-lv/NOTE.md",
+        "status": 200,
+        "bytes": 2981,
+        "sha256": "c14402f3dedbcafb11f6d3a7697b3cdf50343261e5396dda94ea96c8f99c9b18",
+        "servedSha256": "c14402f3dedbcafb11f6d3a7697b3cdf50343261e5396dda94ea96c8f99c9b18",
+        "contentType": "application/octet-stream",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "assets/equipment/solax-x3-neo-lv/solax-x3-neo-lv.glb",
+        "status": 200,
+        "bytes": 4207032,
+        "sha256": "1a69017c4721daeeda99defba69ceb98765d67a13fa293ebe4b074e425c3c7fd",
+        "servedSha256": "1a69017c4721daeeda99defba69ceb98765d67a13fa293ebe4b074e425c3c7fd",
+        "contentType": "application/octet-stream",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "assets/equipment/solax-x3-neo-lv/preview.png",
+        "status": 200,
+        "bytes": 82573,
+        "sha256": "f1eeb72aab0f6af823c4af6ad55d1a79e72073cea83324bf557c72309a1296d3",
+        "servedSha256": "f1eeb72aab0f6af823c4af6ad55d1a79e72073cea83324bf557c72309a1296d3",
+        "contentType": "image/png",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "assets/equipment/solax-x3-neo-lv/NOTE.html",
+        "status": 200,
+        "bytes": 4979,
+        "sha256": "30f01d5cadf3c50c3d9eecbdad1d5e238b798dbcbc28fd5c90190f7ecaaa0fab",
+        "servedSha256": "30f01d5cadf3c50c3d9eecbdad1d5e238b798dbcbc28fd5c90190f7ecaaa0fab",
+        "contentType": "text/html; charset=utf-8",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "assets/equipment/solax-x3-neo-lv/NOTE.md",
+        "status": 200,
+        "bytes": 3305,
+        "sha256": "09d6d7c17ce2087f857fcd3a4478ba8381f31cd33006159db909f16e19bbf6bb",
+        "servedSha256": "09d6d7c17ce2087f857fcd3a4478ba8381f31cd33006159db909f16e19bbf6bb",
+        "contentType": "application/octet-stream",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "assets/equipment/sigenstor-neo/sigenstor-neo.glb",
+        "status": 200,
+        "bytes": 6430992,
+        "sha256": "8deff52769e813acdb5295ae89af2e5f0526f6bb0a5f01d4e76be4a59c3a6208",
+        "servedSha256": "8deff52769e813acdb5295ae89af2e5f0526f6bb0a5f01d4e76be4a59c3a6208",
+        "contentType": "application/octet-stream",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "assets/equipment/sigenstor-neo/preview.png",
+        "status": 200,
+        "bytes": 54016,
+        "sha256": "da3f1230adefc9437c74d881cf5b07243df77159c74fb48e4b58602c2710e8a2",
+        "servedSha256": "da3f1230adefc9437c74d881cf5b07243df77159c74fb48e4b58602c2710e8a2",
+        "contentType": "image/png",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "assets/equipment/sigenstor-neo/NOTE.html",
+        "status": 200,
+        "bytes": 6338,
+        "sha256": "19c352911ababc128cb0911e1c4f90bbb9c772de20fd084cbd376ffcbe0a5e71",
+        "servedSha256": "19c352911ababc128cb0911e1c4f90bbb9c772de20fd084cbd376ffcbe0a5e71",
+        "contentType": "text/html; charset=utf-8",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "assets/equipment/sigenstor-neo/NOTE.md",
+        "status": 200,
+        "bytes": 4545,
+        "sha256": "2a4ffad368498d5a80dc62ad25ce97e5fb4a47ed8d9dce094ba00edb03d506a3",
+        "servedSha256": "2a4ffad368498d5a80dc62ad25ce97e5fb4a47ed8d9dce094ba00edb03d506a3",
+        "contentType": "application/octet-stream",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "assets/equipment/longi-620/longi-620.glb",
+        "status": 200,
+        "bytes": 985016,
+        "sha256": "304f776b3ac60365156f5aee6a14f5226e746776fa7b092bf61906abb1b9b5b0",
+        "servedSha256": "304f776b3ac60365156f5aee6a14f5226e746776fa7b092bf61906abb1b9b5b0",
+        "contentType": "application/octet-stream",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "assets/equipment/longi-620/preview.png",
+        "status": 200,
+        "bytes": 262299,
+        "sha256": "9d52b6eab111a2bb0f8d0b4ad09eff408e9b3011889fdcf27040b6ab094cac8d",
+        "servedSha256": "9d52b6eab111a2bb0f8d0b4ad09eff408e9b3011889fdcf27040b6ab094cac8d",
+        "contentType": "image/png",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "assets/equipment/longi-620/NOTE.html",
+        "status": 200,
+        "bytes": 5160,
+        "sha256": "0053dfb7aba7c4844c67ee9cf35913d802e51e919e0cd207be9e5960b9771f69",
+        "servedSha256": "0053dfb7aba7c4844c67ee9cf35913d802e51e919e0cd207be9e5960b9771f69",
+        "contentType": "text/html; charset=utf-8",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "assets/equipment/longi-620/NOTE.md",
+        "status": 200,
+        "bytes": 3470,
+        "sha256": "932f60a395d3d852a4b4248ba78e97efb866b07e64f622166658128574888320",
+        "servedSha256": "932f60a395d3d852a4b4248ba78e97efb866b07e64f622166658128574888320",
+        "contentType": "application/octet-stream",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "assets/equipment/longi-650/longi-650.glb",
+        "status": 200,
+        "bytes": 798960,
+        "sha256": "5acb767bd8cd51b48e5430e8f9009a394a7ceb0f301e5e5b5d75f2f4499df1f4",
+        "servedSha256": "5acb767bd8cd51b48e5430e8f9009a394a7ceb0f301e5e5b5d75f2f4499df1f4",
+        "contentType": "application/octet-stream",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "assets/equipment/longi-650/preview.png",
+        "status": 200,
+        "bytes": 69468,
+        "sha256": "9c5b0fedf5474910d2f6c306fc6b2dfcd949310c6a26246f3358366295860b55",
+        "servedSha256": "9c5b0fedf5474910d2f6c306fc6b2dfcd949310c6a26246f3358366295860b55",
+        "contentType": "image/png",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "assets/equipment/longi-650/NOTE.html",
+        "status": 200,
+        "bytes": 6169,
+        "sha256": "5de0ed70238962a9fdb9ecb7469bb1224cd09a4ad3a2d634a1a09a9bca626b93",
+        "servedSha256": "5de0ed70238962a9fdb9ecb7469bb1224cd09a4ad3a2d634a1a09a9bca626b93",
+        "contentType": "text/html; charset=utf-8",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "assets/equipment/longi-650/NOTE.md",
+        "status": 200,
+        "bytes": 4413,
+        "sha256": "811c19048d06ba679278ce51d898873c3fafdf894a5dd5049554cc2d335ef33b",
+        "servedSha256": "811c19048d06ba679278ce51d898873c3fafdf894a5dd5049554cc2d335ef33b",
+        "contentType": "application/octet-stream",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "assets/equipment/solax-ld160/solax-ld160.glb",
+        "status": 200,
+        "bytes": 2392556,
+        "sha256": "a156282690f26f33a4e2a53125c7270501deab634b5da7701ded9ffda53820b1",
+        "servedSha256": "a156282690f26f33a4e2a53125c7270501deab634b5da7701ded9ffda53820b1",
+        "contentType": "application/octet-stream",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "assets/equipment/solax-ld160/preview.png",
+        "status": 200,
+        "bytes": 56152,
+        "sha256": "202471f434a5becc4c61fdf3564dd6e31eda0946fd375a754408895bbe15dbca",
+        "servedSha256": "202471f434a5becc4c61fdf3564dd6e31eda0946fd375a754408895bbe15dbca",
+        "contentType": "image/png",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "assets/equipment/solax-ld160/NOTE.html",
+        "status": 200,
+        "bytes": 6550,
+        "sha256": "3a15274f66fc7fd77a236a9ae7f22f76718633cf30afde20dc5d464145df3ad1",
+        "servedSha256": "3a15274f66fc7fd77a236a9ae7f22f76718633cf30afde20dc5d464145df3ad1",
+        "contentType": "text/html; charset=utf-8",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "assets/equipment/solax-ld160/NOTE.md",
+        "status": 200,
+        "bytes": 4780,
+        "sha256": "ca250ad74b3fd4c2dc632e4306071118e790d4401b6c5ed2df088e761d7d0833",
+        "servedSha256": "ca250ad74b3fd4c2dc632e4306071118e790d4401b6c5ed2df088e761d7d0833",
+        "contentType": "application/octet-stream",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "assets/interior/televisionModern.glb",
+        "status": 200,
+        "bytes": 6368,
+        "sha256": "d89519ad0a5f28b5b0dccb0d83209dccf610cda959578238dd21bbf9e219cfc6",
+        "servedSha256": "d89519ad0a5f28b5b0dccb0d83209dccf610cda959578238dd21bbf9e219cfc6",
+        "contentType": "application/octet-stream",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "assets/interior/kitchenFridgeLarge.glb",
+        "status": 200,
+        "bytes": 30632,
+        "sha256": "5851cc59c7e12f6f34a01a2ea93d5b9540be4078c1b703f517239fcede98fb32",
+        "servedSha256": "5851cc59c7e12f6f34a01a2ea93d5b9540be4078c1b703f517239fcede98fb32",
+        "contentType": "application/octet-stream",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "assets/interior/washer.glb",
+        "status": 200,
+        "bytes": 48104,
+        "sha256": "0c9704df1817d2699b72305b96cde097c9558bacabaef2fd5ab1ff4c03b81abf",
+        "servedSha256": "0c9704df1817d2699b72305b96cde097c9558bacabaef2fd5ab1ff4c03b81abf",
+        "contentType": "application/octet-stream",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "assets/interior/ceilingFan.glb",
+        "status": 200,
+        "bytes": 15284,
+        "sha256": "5fdf7b3c4328875462c9887c6b1f2fad08126ea42e758cf86534639b9ea72044",
+        "servedSha256": "5fdf7b3c4328875462c9887c6b1f2fad08126ea42e758cf86534639b9ea72044",
+        "contentType": "application/octet-stream",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "assets/interior/lampRoundFloor.glb",
+        "status": 200,
+        "bytes": 6600,
+        "sha256": "50fe1b5b588edf15bfa9cc880f71a02a4fda6036350b24733d0ef4de5cc5e908",
+        "servedSha256": "50fe1b5b588edf15bfa9cc880f71a02a4fda6036350b24733d0ef4de5cc5e908",
+        "contentType": "application/octet-stream",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "assets/interior/loungeSofa.glb",
+        "status": 200,
+        "bytes": 9644,
+        "sha256": "1886b811c0d3ad0d8525a4fd43adf4112c497c8e0ed906f06877ca3517f4c7dd",
+        "servedSha256": "1886b811c0d3ad0d8525a4fd43adf4112c497c8e0ed906f06877ca3517f4c7dd",
+        "contentType": "application/octet-stream",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "assets/interior/tableCoffee.glb",
+        "status": 200,
+        "bytes": 8256,
+        "sha256": "e38bea760fbd514efbb75528d09b4752c91af44677bbb97e6d4386c263525179",
+        "servedSha256": "e38bea760fbd514efbb75528d09b4752c91af44677bbb97e6d4386c263525179",
+        "contentType": "application/octet-stream",
+        "cacheControl": "no-store",
+        "passed": true
+      },
+      {
+        "path": "assets/interior/kitchenCabinet.glb",
+        "status": 200,
+        "bytes": 10444,
+        "sha256": "7238c57778935ae25db5e57e9f7af3ba7068c71b005ff7cfbff3b6f3b1a13200",
+        "servedSha256": "7238c57778935ae25db5e57e9f7af3ba7068c71b005ff7cfbff3b6f3b1a13200",
+        "contentType": "application/octet-stream",
+        "cacheControl": "no-store",
+        "passed": true
+      }
+    ]
+  },
+  "ld160": [
+    {
+      "name": "solax-ld160.glb",
+      "bytes": 2392556,
+      "sha256": "a156282690f26f33a4e2a53125c7270501deab634b5da7701ded9ffda53820b1",
+      "sourceSha256": "a156282690f26f33a4e2a53125c7270501deab634b5da7701ded9ffda53820b1",
+      "passed": true
+    },
+    {
+      "name": "preview.png",
+      "bytes": 56152,
+      "sha256": "202471f434a5becc4c61fdf3564dd6e31eda0946fd375a754408895bbe15dbca",
+      "sourceSha256": "202471f434a5becc4c61fdf3564dd6e31eda0946fd375a754408895bbe15dbca",
+      "passed": true
+    },
+    {
+      "name": "NOTE.md",
+      "bytes": 4780,
+      "sha256": "ca250ad74b3fd4c2dc632e4306071118e790d4401b6c5ed2df088e761d7d0833",
+      "sourceSha256": "ca250ad74b3fd4c2dc632e4306071118e790d4401b6c5ed2df088e761d7d0833",
+      "passed": true
+    },
+    {
+      "name": "NOTE.html",
+      "bytes": 6550,
+      "sha256": "3a15274f66fc7fd77a236a9ae7f22f76718633cf30afde20dc5d464145df3ad1",
+      "sourceSha256": "3a15274f66fc7fd77a236a9ae7f22f76718633cf30afde20dc5d464145df3ad1",
+      "passed": true
+    }
+  ],
+  "checks": [
+    {
+      "name": "35 Node tests",
+      "exitCode": 0
+    },
+    {
+      "name": "inline script/importmap",
+      "exitCode": 0
+    },
+    {
+      "name": "syntax energy-experience.js",
+      "exitCode": 0
+    },
+    {
+      "name": "syntax energy-scene.js",
+      "exitCode": 0
+    },
+    {
+      "name": "syntax energy-house.js",
+      "exitCode": 0
+    },
+    {
+      "name": "syntax energy-house-loads.js",
+      "exitCode": 0
+    },
+    {
+      "name": "syntax energy-model.js",
+      "exitCode": 0
+    },
+    {
+      "name": "syntax energy-equipment.js",
+      "exitCode": 0
+    },
+    {
+      "name": "syntax energy-wiring.js",
+      "exitCode": 0
+    },
+    {
+      "name": "syntax energy-weather.js",
+      "exitCode": 0
+    },
+    {
+      "name": "git diff --check",
+      "exitCode": 0
+    }
+  ],
+  "ui": {
+    "status": "not_verified",
+    "reason": "CUA failed to write kernel assets: The system cannot find the path specified (os error 3)",
+    "pixelRendering": false
+  },
+  "committed": false,
+  "pushed": false,
+  "merged": false,
+  "deployed": false
+}

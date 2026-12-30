@@ -1,0 +1,530 @@
+[
+  {
+    "id": "solax-x1-hyb-lv",
+    "brand": "SolaX",
+    "title": "SolaX 1 pha",
+    "subtitle": "X1-HYB-LV",
+    "dimensions_mm": [
+      397,
+      490,
+      201
+    ],
+    "power_label": "Dải 3–6 kW",
+    "facts": [
+      {
+        "label": "Một pha, pin áp thấp",
+        "value": "Dải 3.0 / 3.7 / 4.0 / 5.0 / 6.0 kW",
+        "source": "DS p1–2"
+      },
+      {
+        "label": "Kích thước",
+        "value": "397 × 490 × 201 mm; vỏ cao 457 mm",
+        "source": "UM PDF p39 / hình 7-3"
+      },
+      {
+        "label": "Đầu vào PV",
+        "value": "Tối đa 550 V; 2 MPPT; 16 A / 16 A",
+        "source": "DS p2"
+      },
+      {
+        "label": "Pin lưu trữ",
+        "value": "40–60 V; dòng tối đa khác theo công suất",
+        "source": "DS p2"
+      },
+      {
+        "label": "EPS / bảo vệ",
+        "value": "Chuyển mạch <4 ms; IP65",
+        "source": "DS p2"
+      },
+      {
+        "label": "Giao tiếp",
+        "value": "RS485, CAN, USB, DI/DO theo bản LV",
+        "source": "DS p2"
+      }
+    ],
+    "remember": [
+      "Giữ đúng tên X1-HYB-LV; tài liệu bản EU riêng có thể khác khối lượng/giao tiếp.",
+      "Thư viện chính chỉ dùng một bản không quạt kế thừa mẫu đã duyệt; quạt của bản 5/6 kW được ghi trong note.",
+      "490 mm là chiều cao có đầu nối; riêng thân vỏ 457 mm.",
+      "Khả năng cấp tải khi mất lưới phải xét cổng EPS và cấu hình thực tế."
+    ],
+    "limits": [
+      "Mô hình dựng lại từ PDF, không phải CAD hãng.",
+      "Bo góc, lá tản nhiệt và chi tiết nhỏ ước lượng theo ảnh; không dùng đo khoan/đấu dây.",
+      "Màn hình là hình minh họa từ ảnh hãng, không phải số liệu vận hành thực."
+    ],
+    "sources": [
+      {
+        "name": "DS_X1-HYB-LV.pdf",
+        "pages": [
+          1,
+          2
+        ],
+        "purpose": "Ảnh mặt máy, thông số datasheet V2.0",
+        "sha256": "d97a9d4b5db2bf860f76da98e27c2e8bff74242df12d0381b354bd8c9a04b5d3"
+      },
+      {
+        "name": "UM_X1-HYB-LV.pdf",
+        "pages": [
+          12,
+          39,
+          43,
+          44
+        ],
+        "purpose": "Ngoại hình, kích thước và cụm cổng",
+        "sha256": "fdd2a6a54caf90b7401243a5d94fd6efbc8ee8dfa58a6bc3e23bd0511dd06b30"
+      }
+    ],
+    "sha256_glb": "abb9589edfefe5f0f0ac691be38d1b5f2f09cd21b6b792806e58e1daa4831ffd",
+    "bytes": 5176588
+  },
+  {
+    "id": "solax-x3-neo-lv",
+    "brand": "SolaX",
+    "title": "SolaX 3 pha NEO",
+    "subtitle": "X3-NEO-LV",
+    "dimensions_mm": [
+      520,
+      743,
+      276
+    ],
+    "power_label": "Dải 5–20 kW",
+    "facts": [
+      {
+        "label": "Ba pha, pin áp thấp",
+        "value": "5 / 8 / 10 / 12 / 15 / 20 kW",
+        "source": "DS p1–2"
+      },
+      {
+        "label": "Kích thước trong datasheet",
+        "value": "520 × 705 × 258 mm",
+        "source": "DS p2"
+      },
+      {
+        "label": "Bản vẽ lắp đặt",
+        "value": "Thân 491 × 705 mm; bao ngoài 520 × 743 × 276 mm",
+        "source": "UM PDF p48 / hình 7-3"
+      },
+      {
+        "label": "Đầu vào PV",
+        "value": "Tối đa 1.000 V; dải làm việc 160–950 V; 2 MPPT",
+        "source": "DS p2"
+      },
+      {
+        "label": "Khác biệt theo công suất",
+        "value": "MPPT 18/18, 36/18 hoặc 36/36 A; không dùng một trị số cho mọi bản",
+        "source": "DS p2"
+      },
+      {
+        "label": "Pin / EPS",
+        "value": "40–60 V; chuyển mạch <3 ms; EPS đỉnh 2 lần trong 10 s",
+        "source": "DS p2"
+      },
+      {
+        "label": "Môi trường",
+        "value": "IP65; −25…60°C, giảm công suất trên 45°C",
+        "source": "DS p2"
+      }
+    ],
+    "remember": [
+      "Có chênh cách ghi kích thước giữa datasheet và bản vẽ. Asset bám hình 7-3 cho bao ngoài; giữ cả hai số trong note.",
+      "Chỉ một ngoại hình đại diện, cụm cổng/quạt theo hình manual; không sinh 6 model theo công suất.",
+      "Dòng đầu vào PV, số string/MPPT và dòng pin thay đổi theo phiên bản.",
+      "Các tính năng có dấu * trong datasheet là tính năng cần cập nhật; không mô tả là đã có ở mọi firmware."
+    ],
+    "limits": [
+      "Bao ngoài theo manual khác trị số H/D tổng quát trong datasheet; chưa có CAD để xác nhận dung sai.",
+      "Hình dạng đầu nối, tản nhiệt, quạt và bán kính bo là bản dựng minh họa.",
+      "Không dùng model để thiết kế bảo vệ hoặc xác nhận khả năng lệch pha."
+    ],
+    "sources": [
+      {
+        "name": "DS_X3_NEO_LV.pdf",
+        "pages": [
+          1,
+          2
+        ],
+        "purpose": "Datasheet V1.7, ảnh thiết bị và thông số",
+        "sha256": "2f236cfa1b76fd312b58e018e78787bdb984d65ecffa4c7d62a6965799ef4d88"
+      },
+      {
+        "name": "UM_X3_NEO_LV.pdf",
+        "pages": [
+          48,
+          52,
+          53,
+          129
+        ],
+        "purpose": "Manual V2.0: kích thước, cổng và thông số",
+        "sha256": "06684c9e988007e782c0a495a1eb6da2d03bb882057ddde668a0e18ee27f0c1b"
+      }
+    ],
+    "sha256_glb": "1a69017c4721daeeda99defba69ceb98765d67a13fa293ebe4b074e425c3c7fd",
+    "bytes": 4207032
+  },
+  {
+    "id": "sigenstor-neo",
+    "brand": "Sigenergy",
+    "title": "Sigen NEO all-in-one",
+    "subtitle": "SigenStor Neo · EC + BAT + đế",
+    "dimensions_mm": [
+      800,
+      705,
+      235
+    ],
+    "power_label": "Một cấu hình ngoại hình",
+    "facts": [
+      {
+        "label": "Cấu hình mô hình",
+        "value": "1 Energy Controller + 1 Battery + chân đế; các phần tách thành group trong cùng GLB",
+        "source": "Phạm vi anh chốt + UM p18, p26–29"
+      },
+      {
+        "label": "Kích thước từng phần",
+        "value": "Rộng 800 mm; EC cao 360 mm; BAT cao 295 mm; đế cao 50 mm",
+        "source": "UM p18"
+      },
+      {
+        "label": "Chiều sâu dùng dựng",
+        "value": "235 mm gồm cánh tản nhiệt theo manual; slide giới thiệu ghi 240 mm",
+        "source": "UM p18 / slide p3"
+      },
+      {
+        "label": "Cấu hình pin trong tài liệu",
+        "value": "Pin 6.0 / 8.0; ghép 1–6 khối trên sàn; chưa khóa dung lượng cho hình đại diện",
+        "source": "Slide p3 / UM p26"
+      },
+      {
+        "label": "Lắp đặt",
+        "value": "Đứng sàn tối đa 6 BAT; treo tường tối đa 3 BAT theo manual đã cung cấp",
+        "source": "UM p26"
+      },
+      {
+        "label": "Nhận diện",
+        "value": "Mặt hiển thị tròn, thân trắng, gân hông dọc; có Smart Port trong tài liệu giới thiệu",
+        "source": "Slide p3, p5"
+      }
+    ],
+    "remember": [
+      "Bộ NEO trong thư viện là một model; EC, BAT, Base là ba group để tiện hoạt ảnh tách lớp.",
+      "Một khối BAT trong hình chỉ đại diện ngoại hình; không gắn nhãn kWh khi chưa chọn đúng dung lượng.",
+      "Không nhầm SigenStor NEO với SigenStor đời trước hoặc bộ EC + pin datasheet 6/10 kWh khác.",
+      "Chọn chiều sâu 235 mm theo manual; giữ khác biệt 240 mm trong slide.",
+      "Giá góc treo tường cao 200 mm trong hình p18 không phải chiều cao chân đế; đế là 50 mm."
+    ],
+    "limits": [
+      "Vị trí phụ kiện, gân hông, chân tăng chỉnh và vòng LED được dựng theo ảnh, không phải CAD.",
+      "Không dựng linh kiện bên trong hoặc khẳng định dung lượng/công suất cho bộ minh họa.",
+      "Chưa dùng model để tính khoảng hở hay thiết kế đấu nối; xem manual đúng cấu hình."
+    ],
+    "sources": [
+      {
+        "name": "ANNEX 4 INSTALLATION MANUAL (NEO SP).pdf",
+        "pages": [
+          1,
+          18,
+          19,
+          26,
+          27,
+          28,
+          29
+        ],
+        "purpose": "Manual 1 pha V01 ngày 22/07/2026: kích thước, chân đế, lắp chồng",
+        "sha256": "f736fe270bbb935abae7207d40ec94785fa94c7dc65128a6049394f0c3ab06b9"
+      },
+      {
+        "name": "ANNEX 4 INSTALLATION MANUAL (NEO TP).pdf",
+        "pages": [
+          18
+        ],
+        "purpose": "Đối chiếu hình 3 pha",
+        "sha256": "b1e8e4fee41e6ae092a430b44cf9cd1a53779e1009ada186887e19effc71a9d3"
+      },
+      {
+        "name": "Sigenergy Sigenstor NEO Main Slide (VN).pdf",
+        "pages": [
+          3,
+          5
+        ],
+        "purpose": "Hình sản phẩm, cấu trúc mô-đun, Smart Port",
+        "sha256": "523273ee77080409c3136502cc3b184d6dcb4dd265e958c7115c501315ae80de"
+      },
+      {
+        "name": "TV - SigenStor NEO FLYER  02072026 (w.o datasheet).pdf",
+        "pages": [
+          1,
+          2
+        ],
+        "purpose": "Ảnh bộ SigenStor Neo",
+        "sha256": "2dfa394de8e73dafc7d1953d771b9126e23dbeb1824193daf6e8a03c902bed1d"
+      }
+    ],
+    "sha256_glb": "8deff52769e813acdb5295ae89af2e5f0526f6bb0a5f01d4e76be4a59c3a6208",
+    "bytes": 6430992
+  },
+  {
+    "id": "longi-620",
+    "brand": "LONGi",
+    "title": "LONGi 620 W",
+    "subtitle": "Hi-MO 7 · LR8-66HGD-620M",
+    "dimensions_mm": [
+      1134,
+      2382,
+      30
+    ],
+    "power_label": "620 Wp · Hi-MO 7",
+    "facts": [
+      {
+        "label": "Model đại diện",
+        "value": "LR8-66HGD-620M, Hi-MO 7, HPDC",
+        "source": "DS p1–2"
+      },
+      {
+        "label": "Kích thước / khối lượng",
+        "value": "2382 × 1134 × 30 mm; 33,5 kg",
+        "source": "DS p2"
+      },
+      {
+        "label": "Cell / kính",
+        "value": "132 half-cell (6 × 22); kính kép 2,0 + 2,0 mm",
+        "source": "DS p2"
+      },
+      {
+        "label": "Điện STC – 620 W",
+        "value": "Voc 48,78 V; Isc 16,05 A; Vmp 40,91 V; Imp 15,16 A",
+        "source": "DS p2, cột 620M"
+      },
+      {
+        "label": "Hiệu suất model",
+        "value": "23,0% ở STC; không dùng 23,1% của bản 625 W",
+        "source": "DS p2"
+      },
+      {
+        "label": "Hệ số nhiệt",
+        "value": "Pmax −0,280%/°C; Voc −0,230%/°C; Isc +0,045%/°C",
+        "source": "DS p2"
+      },
+      {
+        "label": "Hộp nối / điện áp hệ thống",
+        "value": "IP68; ba diode; tối đa DC 1500 V",
+        "source": "DS p2"
+      }
+    ],
+    "remember": [
+      "Đây là tấm 620 W đúng file trong kho: LR8-66HGD, không đổi tên thành Hi-MO X10.",
+      "Ghi rõ 620 Wp là công suất STC; sản lượng thực tế phụ thuộc điều kiện.",
+      "Hai mặt kính khác khái niệm tỷ lệ tăng sản lượng mặt sau.",
+      "STC và NOCT là hai điều kiện khác nhau; không trộn các cột.",
+      "Bảng rear gain trong datasheet lấy bản 610 W làm tham chiếu, không phải số đo của tấm 620 W."
+    ],
+    "limits": [
+      "Khung/cell bố trí theo bản vẽ; đường dẫn dây, đầu MC4 và vi hình cell được giản lược.",
+      "Model dùng kích thước khung; dây được minh họa trong mặt sau, không đại diện độ dài cắt cáp.",
+      "Không gán kết quả phát điện thực tế hoặc chứng nhận thiết kế cơ khí từ model 3D."
+    ],
+    "sources": [
+      {
+        "name": "Longi 620Wp HDG 2 mặt kính.pdf",
+        "pages": [
+          1,
+          2
+        ],
+        "purpose": "Datasheet LR8-66HGD 595–625M, bản 20240705V03",
+        "sha256": "ce058a71e25d68375fe6a8097ecd1b34e18fbb4ed0a7d8ff7ba826235c16f1d5"
+      },
+      {
+        "name": "2.Installation Manual for LONGi Solar PV Modules（DGBG Only）V3.1 202511.pdf",
+        "pages": [],
+        "purpose": "Manual chung: chỉ dùng sau khi đối chiếu bảng áp dụng model",
+        "sha256": "42912ee8ebead11075635d77a1d4546794dd9b83ac71d634932630c65e93d48d"
+      }
+    ],
+    "sha256_glb": "304f776b3ac60365156f5aee6a14f5226e746776fa7b092bf61906abb1b9b5b0",
+    "bytes": 985016
+  },
+  {
+    "id": "longi-650",
+    "brand": "LONGi",
+    "title": "LONGi 650 W",
+    "subtitle": "Hi-MO X10 · LR8-66HVD-650M",
+    "dimensions_mm": [
+      1134,
+      2382,
+      30
+    ],
+    "power_label": "650 Wp · Hi-MO X10",
+    "facts": [
+      {
+        "label": "Model đại diện",
+        "value": "LR8-66HVD-650M, Hi-MO X10 Scientist, HPBC 2.0",
+        "source": "DS p1–2"
+      },
+      {
+        "label": "Kích thước / khối lượng",
+        "value": "2382 × 1134 × 30 mm; 32,5 kg",
+        "source": "DS p2"
+      },
+      {
+        "label": "Cell / kính",
+        "value": "132 half-cell (6 × 22); kính kép 2,0 + 2,0 mm",
+        "source": "DS p2"
+      },
+      {
+        "label": "Điện STC – 650 W",
+        "value": "Voc 49,72 V; Isc 16,54 A; Vmp 40,98 V; Imp 15,86 A",
+        "source": "DS p2, cột 650M"
+      },
+      {
+        "label": "Hiệu suất model",
+        "value": "24,06%; 24,80% là mức tối đa của dải, không phải 650M",
+        "source": "DS p2"
+      },
+      {
+        "label": "Hệ số nhiệt",
+        "value": "Pmax −0,260%/°C; Voc −0,200%/°C; Isc +0,050%/°C",
+        "source": "DS p2"
+      },
+      {
+        "label": "Phân biệt công suất",
+        "value": "Cao hơn mẫu 620M trong thư viện 30 W ở STC; không suy thành chênh sản lượng cố định",
+        "source": "Hai datasheet p2"
+      }
+    ],
+    "remember": [
+      "Datasheet là bản ảnh; các giá trị cốt lõi đã đọc lại trực tiếp tại trang 2, không lấy nguyên OCR lỗi.",
+      "Mặt trước HPBC không vẽ busbar bạc như cell thông thường; giữ khác biệt nhận diện với Hi-MO 7.",
+      "Không lấy hiệu suất tối đa 24,80% cho mẫu 650M; cột 650M là 24,06%.",
+      "Bảng rear gain tham chiếu bản 645 W; không gọi là thông số riêng 650M.",
+      "Tuyên bố chống bóng che trong brochure có điều kiện thử nghiệm; không diễn đạt thành miễn ảnh hưởng bóng che."
+    ],
+    "limits": [
+      "Khung, bố trí 6 × 22 và diện mạo bám tài liệu; vi cấu trúc cell, dây và đầu nối được giản lược.",
+      "Dữ liệu trong note là số liệu hãng, không phải kết quả đo độc lập.",
+      "Không dùng model để suy ra công suất lắp mái hoặc sản lượng nếu chưa có thiết kế/điều kiện."
+    ],
+    "sources": [
+      {
+        "name": "Longi Himo X10 LR8-66HVD 650M （30-30&15Frame）- Scientist - BGV03 20260509- EN.pdf",
+        "pages": [
+          1,
+          2
+        ],
+        "purpose": "Datasheet LR8-66HVD 640–670M Scientist, BGV03 20260509; OCR đối chiếu trang ảnh",
+        "sha256": "dceed34778555fd8b841b3563b0099a6ef897ea9aac3a0568d4bfa045f1f60b9"
+      },
+      {
+        "name": "1.Limited Warranty for LONGi Hi-MOX10 Solar Modules (Distributed Generation Market))-20260815.pdf",
+        "pages": [],
+        "purpose": "Bảo hành Hi-MO X10: phải kiểm tra điều kiện/đối tượng áp dụng",
+        "sha256": "3faa1a97e7457da08e32dd23e1d18f16f064f50031417fe8a4b91ccb525d70a3"
+      },
+      {
+        "name": "2.Installation Manual for LONGi Solar PV Modules（DGBG Only）V3.1 202511.pdf",
+        "pages": [],
+        "purpose": "Manual chung: kiểm tra danh sách model trước khi áp dụng",
+        "sha256": "42912ee8ebead11075635d77a1d4546794dd9b83ac71d634932630c65e93d48d"
+      }
+    ],
+    "sha256_glb": "5acb767bd8cd51b48e5430e8f9009a394a7ceb0f301e5e5b5d75f2f4499df1f4",
+    "bytes": 798960
+  },
+  {
+    "id": "solax-ld160",
+    "brand": "SolaX",
+    "title": "SolaX LD160",
+    "subtitle": "TSYS-LD160 · TB-LD160",
+    "dimensions_mm": [
+      356,
+      953,
+      289
+    ],
+    "power_label": "16 kWh danh định · 15,2 kWh DC sử dụng",
+    "facts": [
+      {
+        "label": "Đúng model",
+        "value": "Hệ TSYS-LD160; battery pack TB-LD160; LFP",
+        "source": "DS p2 / UM PDF p17"
+      },
+      {
+        "label": "Kích thước / khối lượng",
+        "value": "356 × 953 × 289 mm; 118,5 ± 1 kg",
+        "source": "DS p2 / UM PDF p17, bảng 2-2"
+      },
+      {
+        "label": "Năng lượng",
+        "value": "16 kWh danh định; 15,2 kWh DC sử dụng tại 95% DOD",
+        "source": "DS p2, chú thích 1: 0,5C; 25°C"
+      },
+      {
+        "label": "Điện áp",
+        "value": "51,2 Vdc danh định; dải làm việc 42,4–57,6 Vdc",
+        "source": "DS p2"
+      },
+      {
+        "label": "Dòng và công suất",
+        "value": "Sạc/xả tối đa 155 A / 220 A; công suất đỉnh 15,8 kW trong 10 s",
+        "source": "DS p2, phụ thuộc SOC / nhiệt độ / số khối"
+      },
+      {
+        "label": "Môi trường",
+        "value": "IP40; dùng trong nhà, đặt sàn; sạc 0…55°C, xả −20…55°C",
+        "source": "DS p2"
+      },
+      {
+        "label": "Mở rộng / giao tiếp",
+        "value": "Tối đa 16 khối song song; CAN2.0 / RS485; màn LCD",
+        "source": "DS p1–2"
+      },
+      {
+        "label": "Nhận diện cổng",
+        "value": "BAT+, BAT−, LAN, BMS, COM1/COM2, DIP, nút POWER và điểm PE ở cụm trên",
+        "source": "UM PDF p18–19, hình 2-3 / bảng 2-3"
+      },
+      {
+        "label": "Chu kỳ theo điều kiện thử",
+        "value": ">8.000 chu kỳ tại 95% DOD; 25±2°C; 0,5C/0,5C; 70% EOL",
+        "source": "DS p2, chú thích 3"
+      }
+    ],
+    "remember": [
+      "LD160 trong bộ này là tủ pin 16 kWh có bánh xe, IP40 dùng trong nhà. Không nhầm LD16/LD16-S IP65 hay LD143 14,3 kWh.",
+      "Datasheet trang 2 có watermark Preliminary; số liệu ghi theo V1.0 đang có, cần đối chiếu bản phát hành / nhãn thiết bị khi dùng cho lựa chọn kỹ thuật.",
+      "16 kWh là năng lượng danh định; 15,2 kWh là DC sử dụng ở điều kiện thử, không phải năng lượng AC bảo đảm tới tải.",
+      "Dòng 155/220 A lần lượt là sạc/xả tối đa, có điều kiện theo SOC, nhiệt độ và số pin ghép. Không đồng nhất với công suất hệ inverter.",
+      "Có bánh xe để di chuyển nhưng thiết bị nặng khoảng 118,5 kg; lắp đặt phải theo manual đúng model.",
+      "Khả năng ghép song song không tự chứng minh tương thích mọi inverter. Cần kiểm tra danh sách pin/BMS/firmware và giới hạn dòng.",
+      "Tuyên bố chu kỳ và thời hạn bảo hành trong datasheet có điều kiện riêng; không quy đổi trực tiếp thành tuổi thọ thực tế."
+    ],
+    "limits": [
+      "Một mô hình ngoại hình dựng lại từ PDF; vỏ, bánh xe, nắp, đầu nối và bán kính bo được ước lượng theo hình.",
+      "Bao dựng danh định 356 × 953 × 289 mm; hình dạng chi tiết và phần nhô phụ kiện chưa có CAD hoặc kích thước riêng để kiểm chứng.",
+      "LCD dùng ảnh trạng thái tĩnh từ datasheet, không chứa số đo thực; không dựng cell bên trong hay mô phỏng hiệu năng.",
+      "Mô hình không thay thế bản vẽ lắp đặt, hướng dẫn nâng hạ hoặc thiết kế đấu nối."
+    ],
+    "sha256_glb": "a156282690f26f33a4e2a53125c7270501deab634b5da7701ded9ffda53820b1",
+    "sources": [
+      {
+        "name": "DS_LD143-LD160.pdf",
+        "pages": [
+          1,
+          2
+        ],
+        "purpose": "Datasheet TSYS-LD160 V1.0 / 650.00121.00; bảng trang 2 có dấu Preliminary",
+        "sha256": "fabe782e6a17da5f77c70d6694b2031232579f7dd14683bcd9a885fad36b855c"
+      },
+      {
+        "name": "MN_LD160.pdf",
+        "pages": [
+          1,
+          16,
+          17,
+          18,
+          19
+        ],
+        "purpose": "Manual V0.0: ngoại hình, kích thước, cổng kết nối, bánh xe",
+        "sha256": "7af654b6bfa15b372025485d10d8837cde175d23016a1414ce8b25851503a3d3"
+      }
+    ],
+    "bytes": 2392556
+  }
+]

@@ -1,0 +1,50 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SolaX LD160 — TSYS-LD160 · TB-LD160</title><style>body{font-family:Segoe UI,Arial,sans-serif;max-width:1100px;margin:48px auto;padding:0 32px;color:#28485e;line-height:1.8;background:#fcfdfe}h1{font-size:30px;line-height:1.3;letter-spacing:-.6px;color:#17354c}h2{font-size:20px;border-top:1px solid #dce6ed;padding-top:24px;margin-top:34px}h3{font-size:15px;margin-top:25px;color:#627e92}p,li{font-size:14px}table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid #d9e4ec;padding:10px 13px;text-align:left;vertical-align:top}th{background:#edf3f7}pre{background:#eff4f7;border:1px solid #d9e4ec;border-radius:8px;padding:18px;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.7 Consolas,monospace}code{font-size:12px;overflow-wrap:anywhere;background:#eef3f7;padding:1px 3px}a{color:#286d8c}footer{font-size:11px;color:#91a2ad;margin:50px 0}</style><body><h1>SolaX LD160 — TSYS-LD160 · TB-LD160</h1>
+<p><strong>Một dòng sản phẩm, một model 3D đại diện.</strong> Chỉ một model đại diện TSYS-LD160; không tạo thêm bản LD143 hoặc các trạng thái màn hình.</p>
+<p>Kích thước model (mm): <strong>356 × 953 × 289</strong>. Rộng × cao × sâu danh định.</p>
+<h2>Thông số và căn cứ</h2>
+<table><thead><tr><th>Nội dung</th><th>Giá trị</th><th>Vị trí nguồn</th></tr></thead><tbody>
+<tr><td>Đúng model</td><td>Hệ TSYS-LD160; battery pack TB-LD160; LFP</td><td>DS p2 / UM PDF p17</td></tr>
+<tr><td>Kích thước / khối lượng</td><td>356 × 953 × 289 mm; 118,5 ± 1 kg</td><td>DS p2 / UM PDF p17, bảng 2-2</td></tr>
+<tr><td>Năng lượng</td><td>16 kWh danh định; 15,2 kWh DC sử dụng tại 95% DOD</td><td>DS p2, chú thích 1: 0,5C; 25°C</td></tr>
+<tr><td>Điện áp</td><td>51,2 Vdc danh định; dải làm việc 42,4–57,6 Vdc</td><td>DS p2</td></tr>
+<tr><td>Dòng và công suất</td><td>Sạc/xả tối đa 155 A / 220 A; công suất đỉnh 15,8 kW trong 10 s</td><td>DS p2, phụ thuộc SOC / nhiệt độ / số khối</td></tr>
+<tr><td>Môi trường</td><td>IP40; dùng trong nhà, đặt sàn; sạc 0…55°C, xả −20…55°C</td><td>DS p2</td></tr>
+<tr><td>Mở rộng / giao tiếp</td><td>Tối đa 16 khối song song; CAN2.0 / RS485; màn LCD</td><td>DS p1–2</td></tr>
+<tr><td>Nhận diện cổng</td><td>BAT+, BAT−, LAN, BMS, COM1/COM2, DIP, nút POWER và điểm PE ở cụm trên</td><td>UM PDF p18–19, hình 2-3 / bảng 2-3</td></tr>
+<tr><td>Chu kỳ theo điều kiện thử</td><td>&gt;8.000 chu kỳ tại 95% DOD; 25±2°C; 0,5C/0,5C; 70% EOL</td><td>DS p2, chú thích 3</td></tr>
+</tbody></table>
+<h2>Cần nhớ để dùng lại</h2>
+<ul>
+<li>LD160 trong bộ này là tủ pin 16 kWh có bánh xe, IP40 dùng trong nhà. Không nhầm LD16/LD16-S IP65 hay LD143 14,3 kWh.</li>
+<li>Datasheet trang 2 có watermark Preliminary; số liệu ghi theo V1.0 đang có, cần đối chiếu bản phát hành / nhãn thiết bị khi dùng cho lựa chọn kỹ thuật.</li>
+<li>16 kWh là năng lượng danh định; 15,2 kWh là DC sử dụng ở điều kiện thử, không phải năng lượng AC bảo đảm tới tải.</li>
+<li>Dòng 155/220 A lần lượt là sạc/xả tối đa, có điều kiện theo SOC, nhiệt độ và số pin ghép. Không đồng nhất với công suất hệ inverter.</li>
+<li>Có bánh xe để di chuyển nhưng thiết bị nặng khoảng 118,5 kg; lắp đặt phải theo manual đúng model.</li>
+<li>Khả năng ghép song song không tự chứng minh tương thích mọi inverter. Cần kiểm tra danh sách pin/BMS/firmware và giới hạn dòng.</li>
+<li>Tuyên bố chu kỳ và thời hạn bảo hành trong datasheet có điều kiện riêng; không quy đổi trực tiếp thành tuổi thọ thực tế.</li>
+</ul>
+<h2>Gợi ý đưa vào nội dung</h2>
+<ul>
+<li>Đặt LD160 cạnh SolaX HYB/NEO trong cảnh minh họa hệ hybrid gia đình.</li>
+<li>Cận hình bánh xe, mặt LCD và cụm cổng trên để nhận diện đúng dòng pin.</li>
+<li>Giải thích 16 kWh danh định và 15,2 kWh sử dụng; phân biệt kW với kWh.</li>
+<li>Dùng tình huống lắp tủ IP40 trong nhà để nói về vị trí đặt pin và tránh nước.</li>
+</ul>
+<h2>Giới hạn của mô hình</h2>
+<ul>
+<li>Một mô hình ngoại hình dựng lại từ PDF; vỏ, bánh xe, nắp, đầu nối và bán kính bo được ước lượng theo hình.</li>
+<li>Bao dựng danh định 356 × 953 × 289 mm; hình dạng chi tiết và phần nhô phụ kiện chưa có CAD hoặc kích thước riêng để kiểm chứng.</li>
+<li>LCD dùng ảnh trạng thái tĩnh từ datasheet, không chứa số đo thực; không dựng cell bên trong hay mô phỏng hiệu năng.</li>
+<li>Mô hình không thay thế bản vẽ lắp đặt, hướng dẫn nâng hạ hoặc thiết kế đấu nối.</li>
+</ul>
+<h2>Tài liệu gốc</h2>
+<ul>
+<li><strong>DS_LD143-LD160.pdf</strong>, trang PDF 1, 2: Datasheet TSYS-LD160 V1.0 / 650.00121.00; bảng trang 2 có dấu Preliminary.</li>
+<li>Đường dẫn: <code>C:\Users\hoanpn5.VIETTELGROUP\My Drive\CÔNG VIỆC\02. THIẾT BỊ, ĐỐI TÁC &amp; CO-CQ\Data Sheet thiết bị\Solax full\0.Battery LV\DS_LD143-LD160.pdf</code></li>
+<li>SHA-256: <code>fabe782e6a17da5f77c70d6694b2031232579f7dd14683bcd9a885fad36b855c</code></li>
+<li><strong>MN_LD160.pdf</strong>, trang PDF 1, 16, 17, 18, 19: Manual V0.0: ngoại hình, kích thước, cổng kết nối, bánh xe.</li>
+<li>Đường dẫn: <code>C:\Users\hoanpn5.VIETTELGROUP\My Drive\CÔNG VIỆC\02. THIẾT BỊ, ĐỐI TÁC &amp; CO-CQ\Data Sheet thiết bị\Solax full\0.Battery LV\MN_LD160.pdf</code></li>
+<li>SHA-256: <code>7af654b6bfa15b372025485d10d8837cde175d23016a1414ce8b25851503a3d3</code></li>
+</ul>
+<h2>Quy ước tái sử dụng</h2>
+<p>GLB dùng mét, trục +Y hướng lên, +Z hướng mặt trước; gốc đặt dưới tâm thiết bị. Ảnh 3D là minh họa ngoại hình, chưa phải CAD để chế tạo/thi công. Số liệu kỹ thuật là từ phiên bản tài liệu đã lưu, cần kiểm tra lại khi dùng cho quyết định mua/lắp đặt thực tế.</p><footer>Nắng Kể Chuyện · Thư viện thiết bị · Ghi chú từ tài liệu được cung cấp.</footer></body></html>

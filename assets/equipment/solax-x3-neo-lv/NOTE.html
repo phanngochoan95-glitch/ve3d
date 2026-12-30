@@ -1,0 +1,43 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SolaX 3 pha NEO — X3-NEO-LV</title><style>body{font-family:Segoe UI,Arial,sans-serif;max-width:1100px;margin:48px auto;padding:0 32px;color:#28485e;line-height:1.8;background:#fcfdfe}h1{font-size:30px;line-height:1.3;letter-spacing:-.6px;color:#17354c}h2{font-size:20px;border-top:1px solid #dce6ed;padding-top:24px;margin-top:34px}h3{font-size:15px;margin-top:25px;color:#627e92}p,li{font-size:14px}table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid #d9e4ec;padding:10px 13px;text-align:left;vertical-align:top}th{background:#edf3f7}pre{background:#eff4f7;border:1px solid #d9e4ec;border-radius:8px;padding:18px;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.7 Consolas,monospace}code{font-size:12px;overflow-wrap:anywhere;background:#eef3f7;padding:1px 3px}a{color:#286d8c}footer{font-size:11px;color:#91a2ad;margin:50px 0}</style><body><h1>SolaX 3 pha NEO — X3-NEO-LV</h1>
+<p><strong>Một dòng sản phẩm, một model 3D đại diện.</strong> 5–20 kW dùng một model. Asset không khẳng định mọi công suất có cấu hình cổng/quạt giống nhau.</p>
+<p>Kích thước model (mm): <strong>520 × 743 × 276</strong>. Bao ngoài theo hình 7-3.</p>
+<h2>Thông số và căn cứ</h2>
+<table><thead><tr><th>Nội dung</th><th>Giá trị</th><th>Vị trí nguồn</th></tr></thead><tbody>
+<tr><td>Ba pha, pin áp thấp</td><td>5 / 8 / 10 / 12 / 15 / 20 kW</td><td>DS p1–2</td></tr>
+<tr><td>Kích thước trong datasheet</td><td>520 × 705 × 258 mm</td><td>DS p2</td></tr>
+<tr><td>Bản vẽ lắp đặt</td><td>Thân 491 × 705 mm; bao ngoài 520 × 743 × 276 mm</td><td>UM PDF p48 / hình 7-3</td></tr>
+<tr><td>Đầu vào PV</td><td>Tối đa 1.000 V; dải làm việc 160–950 V; 2 MPPT</td><td>DS p2</td></tr>
+<tr><td>Khác biệt theo công suất</td><td>MPPT 18/18, 36/18 hoặc 36/36 A; không dùng một trị số cho mọi bản</td><td>DS p2</td></tr>
+<tr><td>Pin / EPS</td><td>40–60 V; chuyển mạch &lt;3 ms; EPS đỉnh 2 lần trong 10 s</td><td>DS p2</td></tr>
+<tr><td>Môi trường</td><td>IP65; −25…60°C, giảm công suất trên 45°C</td><td>DS p2</td></tr>
+</tbody></table>
+<h2>Cần nhớ để dùng lại</h2>
+<ul>
+<li>Có chênh cách ghi kích thước giữa datasheet và bản vẽ. Asset bám hình 7-3 cho bao ngoài; giữ cả hai số trong note.</li>
+<li>Chỉ một ngoại hình đại diện, cụm cổng/quạt theo hình manual; không sinh 6 model theo công suất.</li>
+<li>Dòng đầu vào PV, số string/MPPT và dòng pin thay đổi theo phiên bản.</li>
+<li>Các tính năng có dấu * trong datasheet là tính năng cần cập nhật; không mô tả là đã có ở mọi firmware.</li>
+</ul>
+<h2>Gợi ý đưa vào nội dung</h2>
+<ul>
+<li>Giải thích hybrid 3 pha và tải ưu tiên qua một thiết bị đại diện.</li>
+<li>So sánh ngoại hình và vai trò với SolaX 1 pha.</li>
+<li>Cảnh cận mặt LCD, nhóm PV, pin và cổng AC cho video hướng dẫn.</li>
+</ul>
+<h2>Giới hạn của mô hình</h2>
+<ul>
+<li>Bao ngoài theo manual khác trị số H/D tổng quát trong datasheet; chưa có CAD để xác nhận dung sai.</li>
+<li>Hình dạng đầu nối, tản nhiệt, quạt và bán kính bo là bản dựng minh họa.</li>
+<li>Không dùng model để thiết kế bảo vệ hoặc xác nhận khả năng lệch pha.</li>
+</ul>
+<h2>Tài liệu gốc</h2>
+<ul>
+<li><strong>DS_X3_NEO_LV.pdf</strong>, trang PDF 1, 2: Datasheet V1.7, ảnh thiết bị và thông số.</li>
+<li>Đường dẫn: <code>C:\Users\hoanpn5.VIETTELGROUP\My Drive\CÔNG VIỆC\02. THIẾT BỊ, ĐỐI TÁC &amp; CO-CQ\Data Sheet thiết bị\Solax full\04.X3-NEO-LV Series\DS_X3_NEO_LV.pdf</code></li>
+<li>SHA-256: <code>2f236cfa1b76fd312b58e018e78787bdb984d65ecffa4c7d62a6965799ef4d88</code></li>
+<li><strong>UM_X3_NEO_LV.pdf</strong>, trang PDF 48, 52, 53, 129: Manual V2.0: kích thước, cổng và thông số.</li>
+<li>Đường dẫn: <code>C:\Users\hoanpn5.VIETTELGROUP\My Drive\CÔNG VIỆC\02. THIẾT BỊ, ĐỐI TÁC &amp; CO-CQ\Data Sheet thiết bị\Solax full\04.X3-NEO-LV Series\UM_X3_NEO_LV.pdf</code></li>
+<li>SHA-256: <code>06684c9e988007e782c0a495a1eb6da2d03bb882057ddde668a0e18ee27f0c1b</code></li>
+</ul>
+<h2>Quy ước tái sử dụng</h2>
+<p>GLB dùng mét, trục +Y hướng lên, +Z hướng mặt trước; gốc đặt dưới tâm thiết bị. Ảnh 3D là minh họa ngoại hình, chưa phải CAD để chế tạo/thi công. Số liệu kỹ thuật là từ phiên bản tài liệu đã lưu, cần kiểm tra lại khi dùng cho quyết định mua/lắp đặt thực tế.</p><footer>Nắng Kể Chuyện · Thư viện thiết bị · Ghi chú từ tài liệu được cung cấp.</footer></body></html>

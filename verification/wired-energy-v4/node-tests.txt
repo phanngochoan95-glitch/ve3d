@@ -1,0 +1,44 @@
+GLB bounds (mm): {"solax-x1-hyb-lv":[397.0000147819519,490.00000565983356,201.00000018847408],"solax-x3-neo-lv":[519.9999980255961,743.0000003374182,276.0000001971144],"sigenstor-neo":[800.000011920929,705.0000069588424,235.0000001400709],"longi-620":[1134.0000001043081,2382.000000104308,29.99999966219766],"longi-650":[1134.0000001043081,2382.000000104308,29.99999966219766],"solax-ld160":[356.00000619888306,953.0000006556511,289.00000028312206]}
+✔ six canonical GLBs including LD160 match source checksums and dimensions in Three r160 (280.2328ms)
+✔ panel catalog keeps 620/650 model, power and voltage together (0.5748ms)
+✔ roof instancing retains portrait placement and normals (64.1082ms)
+✔ roof instancing retains landscape placement and normals (30.4857ms)
+✔ switching devices keeps one Sigen assembly, restores generic storage for SolaX (41.8511ms)
+✔ closing during asset loading prevents late attachment or hidden design panels (12.0744ms)
+✔ rapid device changes accept only the latest selection and preserve cached geometry (17.1975ms)
+✔ a custom panel code never receives an unrelated library visual (17.8064ms)
+✔ illustrative household allocation never exceeds available power (1.0829ms)
+✔ all interior GLBs load and each powered appliance receives an indicator (23.761ms)
+✔ grid-only outage turns every interior appliance off, hybrid storage restores them (23.1683ms)
+✔ partial supply powers priority loads without showing a motor partly running (0.274ms)
+✔ cutting the roof preserves PV elevation, wall height and cached source materials (32.6881ms)
+✔ PV runs outside all panel footprints, through DC cabinet then inverter, at every house angle (106.3977ms)
+✔ closing during interior loading leaves no late attached scene (22.1975ms)
+✔ night keeps a light background with reduced fill and restores renderer exposure on exit (16.8114ms)
+✔ LD160 is the real library model, connects at its top and switches without duplicating storage (66.69ms)
+✔ all ground runs and device entries use right-angle segments and DC PV clears the battery bay (337.6674ms)
+✔ GRID and EPS directions conserve power independently and no DC cabinet connects to BAT (1.3234ms)
+✔ powered devices stay identifiable without the former high interior light intensity (19.8009ms)
+✔ fit keeps every device and roof inside desktop and phone frames (77.1046ms)
+✔ inverters and storage retain library dimensions on both small and large houses (99.6086ms)
+✔ main house board has its own selection and all load current passes through it (27.7636ms)
+✔ weather art changes with each scenario and rainfall freezes with the pause clock (11.9689ms)
+✔ sun: load, charge and export conserve power (1.0526ms)
+✔ grid-only inverter stops during an outage, including full sunshine (0.5579ms)
+✔ hybrid EPS supplies only available power, reports unmet load (0.3753ms)
+✔ reserve, empty and full storage enforce direction limits (0.3065ms)
+✔ without grid or battery there is no assumed backup (0.1832ms)
+✔ zero-export curtails surplus without exporting or charging a full battery (0.1528ms)
+✔ inverter AC rating caps combined PV and battery output (0.1747ms)
+✔ all scenario combinations conserve power and forbid opposite simultaneous flows (12.5452ms)
+✔ invalid inputs cannot produce NaN, negative power or change input objects (0.5241ms)
+✔ seven coincident labels including a main-board label fit a phone stage (1.1725ms)
+✔ rain is a distinct illustration using the same accepted scenario irradiance as clouds (27.3513ms)
+ℹ tests 35
+ℹ suites 0
+ℹ pass 35
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1608.036

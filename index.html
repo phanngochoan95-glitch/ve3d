@@ -9,6 +9,7 @@
 <meta property="og:description" content="Đặt chuỗi pin 3D trên mọi loại mái — sức chứa, khối lượng sắt thép, kiểm tra Voc/MPPT và báo giá sơ bộ trong một trang." />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='0.9em' font-size='90'%3E%E2%98%80%EF%B8%8F%3C/text%3E%3C/svg%3E" />
 <title>Mô phỏng 3D hệ điện mặt trời</title>
+<link rel="stylesheet" href="./energy-experience.css">
 <style>
   :root {
     --bg-page: #f8fafc;
@@ -883,6 +884,7 @@ const state = {
 };
 let surveyReady=false, surveyStep=0, surveyFaceSignature="", surveyLoadingPhoto=false;
 let slopes = []; // rebuilt với house: {key,label,origin,u,v,n,uLen,vLen,uHalfAt(v),mesh}
+let energyExperience = null; // Presentation owns temporary graphics; design state stays independent.
 
 function getPanelSpec() {
   return {...DEFAULT_PANEL_SPEC,...state.panelSpec,length_mm:state.panelLmm,width_mm:state.panelWmm,voc_v:state.panelVoc,vmp_v:state.panelVmp};
@@ -2845,6 +2847,7 @@ function clearHover() {
 }
 let lastHoverT = 0;
 renderer.domElement.addEventListener("pointermove", (e) => {
+  if (energyExperience?.active) { clearHover(); return; }
   if (e.pointerType === "touch") return; // cảm ứng không có hover
   const now = performance.now();
   if (now - lastHoverT < 40) return; // throttle raycast ~25 lần/giây là đủ mượt
@@ -2872,7 +2875,7 @@ renderer.domElement.addEventListener("pointermove", (e) => {
 renderer.domElement.addEventListener("pointerleave", clearHover);
 
 renderer.domElement.addEventListener("pointerdown", (e) => {
-  if (kitReadOnly) return;
+  if (kitReadOnly || energyExperience?.active) return;
   setPointer(e);
   raycaster.setFromCamera(pointer, camera);
   pointerDownTime = Date.now();
@@ -2997,7 +3000,7 @@ renderer.domElement.addEventListener("pointermove", (e) => {
   }
 });
 window.addEventListener("pointerup", (e) => {
-  if (kitReadOnly) return;
+  if (kitReadOnly || energyExperience?.active) return;
   if (e && e.pointerId != null) {
     try {
       if (renderer.domElement.hasPointerCapture(e.pointerId)) {
@@ -3941,7 +3944,7 @@ $("delDesignBtn").onclick = deleteDesign;
 $("exportBtn").onclick = exportCSV;
 // phím tắt: Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y hoàn tác-làm lại, Delete xoá chuỗi đang chọn
 window.addEventListener("keydown", (e) => {
-  if (kitReadOnly) return;
+  if (kitReadOnly || energyExperience?.active) return;
   // Tour là modal: chỉ xử lý phím trong dialog, không kích hoạt thao tác nền.
   if ($("tourOverlay") && getComputedStyle($("tourOverlay")).display !== "none") return;
   const tag = (e.target?.tagName || "").toLowerCase();
@@ -4418,7 +4421,7 @@ if ($("tourOverlay")) {
   if (!inIframe) {
     let done = false;
     try { done = localStorage.getItem(TOUR_KEY) === "1"; } catch (e) {}
-    if (!done && !kitReadOnly) setTimeout(tourStart, 900);
+    if (!done && !kitReadOnly) setTimeout(() => { if (!energyExperience?.active) tourStart(); }, 900);
   }
 }
 $("addBtn").onclick = addString;
@@ -6099,14 +6102,18 @@ $("panelSpecEditor").addEventListener("input",e=>{
   state.panelSpecDraft=readPanelForm();renderPanelSpec();if(state.survey)state.survey.status="draft";refreshAll();saveAuto();
 });
 $("panelSpecApply").onclick=()=>{
-  const p=readPanelForm(),message=panelSpecProblem(p);
-  if(message){state.panelSpecDraft=p;renderPanelSpec();$("panelSpecError").focus();saveAuto();return;}
-  if(state.strings.length&&(p.length_mm!==state.panelLmm||p.width_mm!==state.panelWmm)&&!confirm("Đổi kích thước tấm sẽ kiểm tra và xếp lại các chuỗi; số tấm vừa mái có thể giảm. Áp dụng thông số mới?"))return;
+  applyPanelSpecification(readPanelForm());
+};
+function applyPanelSpecification(p){
+  const message=panelSpecProblem(p);
+  if(message){state.panelSpecDraft=p;renderPanelSpec();$("panelSpecError").focus();saveAuto();return false;}
+  if(state.strings.length&&(p.length_mm!==state.panelLmm||p.width_mm!==state.panelWmm)&&!confirm("Đổi kích thước tấm sẽ kiểm tra và xếp lại các chuỗi; số tấm vừa mái có thể giảm. Áp dụng thông số mới?"))return false;
   recordHistory();
   state.panelSpec={...p};state.panelSpecDraft=null;state.panelLmm=p.length_mm;state.panelWmm=p.width_mm;state.panelVoc=p.voc_v;state.panelVmp=p.vmp_v;
   if(state.survey)state.survey.status="draft";
   buildHouse();syncElecControls();syncTargetKwpFromCount();refreshAll();recordHistory();saveAuto();notify("Đã áp dụng tấm "+p.watt_wp+" Wp; kiểm tra lại bố trí và điện chuỗi.","ok");
-};
+  return true;
+}
 $("roofOverhangInput").addEventListener("change",()=>{
   const el=$("roofOverhangInput"),n=el.value===""?null:surveyNumber(el.value);
   if(el.value!==""&&(n===null||n<0||n>.8)){state.roofOverhangDraft=el.value;$("roofOverhangError").textContent="NUM_RANGE: Nhập độ nhô mái từ 0 đến 0,8 m.";el.setAttribute("aria-invalid","true");saveAuto();return;}
@@ -6346,6 +6353,7 @@ renderer.setAnimationLoop(() => {
       for (const g of roofDimGroups) g.visible = want;
     }
   }
+  energyExperience?.tick(performance.now());
   renderer.render(scene, camera);
   // frame đầu tiên render xong → gỡ màn che "Đang dựng mô hình 3D"
   if (!veilHidden) hideLoadingVeil();
@@ -6367,6 +6375,23 @@ window.__solar = {
   validateSurvey, getSurveyBoq, surveyPayload, ensureSurveyValid, readSharedSceneHash, saveAuto, renderSurvey, newSurvey,
   textures: () => renderer.info.memory,
 };
+// Load the optional presentation after the designer has initialized. A missing
+// presentation module must not prevent the existing design workflow from booting.
+if (!kitReadOnly) import('./energy-experience.js').then(async ({createEnergyExperience}) => {
+  energyExperience = createEnergyExperience(window.__solar, {sun, sunMesh, resize, applyPanelSpecification});
+  window.__solar.energy = energyExperience;
+  const presentationParams=new URLSearchParams(location.search);
+  if (presentationParams.get('present') === 'energy') {
+    // Only the explicitly seeded sample URL can apply a library panel on open.
+    // Existing designs without pvModel keep their own catalogue specification.
+    const pvModel=presentationParams.get('pvModel');
+    if(presentationParams.has('panels')&&['longi-620','longi-650'].includes(pvModel)){
+      const {equipmentPanelSpec}=await import('./energy-equipment.js');
+      applyPanelSpecification(equipmentPanelSpec(pvModel));
+    }
+    energyExperience.open();
+  }
+}).catch(error => console.warn('Không mở được chế độ trình bày hệ điện:', error));
 </script>
 </body>
 </html>
