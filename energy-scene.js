@@ -2,6 +2,8 @@ import { loadEquipmentAsset, createRoofEquipment, disposeEnergyObjects,energyEqu
 import { sigenAssembly } from './design-equipment-library.js';
 import { createEnergyHouse } from './energy-house.js';
 import { ENERGY_CONNECTIONS,energyWiringState } from './energy-wiring.js';
+import { createPresentationSite } from './energy-site.js';
+import { createHouseCamera } from './energy-camera.js';
 import { createEnergyWeather } from './energy-weather.js';
 
 // Equipment and flow graphics. Reuses the designer's roof
@@ -11,6 +13,7 @@ export function createEnergyScene(api, services) {
   const group = new T.Group();
   group.name = 'energy-presentation';
   let disposed=false,equipmentRevision=0,equipmentGroup=null,currentEquipment=null,currentBattery=null,lastFlow=null;
+  let interior=false,focusDevice=null;
   const originalPanels=[];
   const houseOutlines=[];
   const originalDevicePoints={};
@@ -26,7 +29,7 @@ export function createEnergyScene(api, services) {
     inverter: new T.Vector3(-hx - .8 * scale, 1.10, hz + 0.5 * scale),
     battery: new T.Vector3(-hx - .8 * scale-.65, .65, hz + 1.6 * scale),
     bus: new T.Vector3(-.5 * scale, .86*cabinetScale, hz + 1.9 * scale),
-    main: new T.Vector3(-api.state.houseW*.28,1.15,api.state.houseL/2+.28).applyMatrix4(api.houseGroup.matrixWorld),
+    main: new T.Vector3(-Math.max(.218*api.state.houseW,.96),1.15,api.state.houseL/2+.28).applyMatrix4(api.houseGroup.matrixWorld),
     load: new T.Vector3(0, 1.5, hz - 0.1),
     grid: new T.Vector3(hx + 1.7 * scale, 1.8 * scale, hz + 1.5 * scale),
   };
@@ -50,7 +53,9 @@ export function createEnergyScene(api, services) {
     background: api.scene.background,
     camera: { position: api.camera.position.clone(), target: api.controls.target.clone(), fov: api.camera.fov },
     sunIntensity: services.sun.intensity,
+    sunColor: services.sun.color?.clone(),
     sunVisible: services.sunMesh.visible,
+    pixelRatio: api.renderer.getPixelRatio?.(),
     toneMapping: api.renderer.toneMapping,
     toneMappingExposure: api.renderer.toneMappingExposure,
     visible: new Map(),
@@ -61,7 +66,7 @@ export function createEnergyScene(api, services) {
     object.visible = false;
   };
   for (const object of api.scene.children) {
-    if (object.isGridHelper || object.type === 'GridHelper' ||
+    if (object.isHemisphereLight || object.isGridHelper || object.type === 'GridHelper' ||
       object.userData.isDesignOverlay ||
       (object.geometry?.type === 'PlaneGeometry' && Math.abs(object.rotation.x) > 1.5)) hide(object);
   }
@@ -78,6 +83,7 @@ export function createEnergyScene(api, services) {
   let edgeCount=0;
   api.houseGroup.updateMatrixWorld(true);
   api.houseGroup.traverse(object=>{
+    if(object.userData.isDimLine||object.userData.handleType)hide(object);
     if(object.isMesh&&Number.isInteger(object.userData.slotIndex)&&!object.userData.isDisabled)originalPanels.push(object);
     if(!object.isMesh||!object.geometry||edgeCount>=140)return;
     if(Number.isInteger(object.userData.slotIndex))return;
@@ -107,13 +113,7 @@ export function createEnergyScene(api, services) {
     return node;
   };
 
-  const boardMaterial = mat(0xf0f3dc);
-  box(group, [hx * 2 + 6 * scale, 0.2, hz * 2 + 5 * scale], boardMaterial, [0, -0.16, 1.6 * scale]);
-  const grid = new T.GridHelper(Math.max(hx * 2 + 6 * scale, hz * 2 + 5 * scale), 30, 0xcbbb9e, 0xd8ccb5);
-  grid.position.set(0, -0.04, 2 * scale);
-  grid.material.transparent = true;
-  grid.material.opacity = 0.38;
-  group.add(grid);
+  const site=createPresentationSite(T,group,api,{hx,hz,scale});
 
   const inverter = device('inverter');
   inverter.scale.setScalar(.60);
@@ -183,16 +183,35 @@ export function createEnergyScene(api, services) {
     addMesh(pole, new T.TubeGeometry(cable, 20, 0.025, 5, false), dark, null, false);
   }
   box(pole, [0.54, 0.65, 0.35], cream, [0, 1.9, 0.07]);
-  const gridLamp = addMesh(pole, new T.SphereGeometry(0.07, 10, 8), green.clone(), [0, 1.98, 0.29], false);
+  const gridLamp = addMesh(pole, new T.SphereGeometry(0.11, 12, 10), green.clone(), [0, 1.98, 0.29], false);
 
   const house=createEnergyHouse(api,group,{originalPanels,outlines:houseOutlines});
   const pvLabelPoint=points.pv.clone(),loadLabelPoint=points.load.clone();
-  // The designer already provides hemisphere and sun lighting. Small fills
-  // keep the cutaway readable; filmic mapping retains white appliance detail.
+  let rearPanel=null;
+  // Replace the editor's daylight fill only for the duration of the presentation.
   const fillLight=new T.HemisphereLight(0xffffff,0xe6f0e3,.28);fillLight.name='energy-fill-light';group.add(fillLight);
   const frontLight=new T.DirectionalLight(0xfffcf4,.42);frontLight.name='energy-front-light';frontLight.position.set(-12,14,18);group.add(frontLight);
   const ambientLight=new T.AmbientLight(0xffffff,.10);ambientLight.name='energy-ambient-light';group.add(ambientLight);
+  const roomScale=Math.min(1.14,(api.state.houseW-.4)/6.85,(api.state.houseL-.44)/7.5);
+  const warmLights=['tv','fridge','washer'].map(id=>{
+    const lamp=new T.PointLight(0xffac52,0,5.65*roomScale,1.75);
+    lamp.name='energy-house-warm-'+id;
+    lamp.position.copy(house.appliancePoint(id)).applyMatrix4(api.houseGroup.matrixWorld.clone().invert());
+    lamp.position.y=Math.min(api.state.wallH-.22,2.25*roomScale);
+    lamp.position.z+=roomScale*.88;
+    lamp.position.x-=id==='tv'?roomScale*.14:roomScale*1.02;
+    house.room.add(lamp);
+    return lamp;
+  });
   const weatherArt=createEnergyWeather(T,group,api.camera);
+  // At browser zoom below 100% the CSS canvas can be larger than the
+  // drawing buffer. Maintain crisp line work, within a practical pixel budget.
+  function adjustResolution(){
+    if(!saved.pixelRatio||!api.renderer.setPixelRatio)return;
+    const {clientWidth:w,clientHeight:h}=api.renderer.domElement;
+    const ratio=Math.max(saved.pixelRatio,Math.min(1,Math.sqrt(2400000/(w*h||1))));
+    if(Math.abs(ratio-api.renderer.getPixelRatio())>.01)api.renderer.setPixelRatio(ratio);
+  }
   api.renderer.toneMapping=T.ACESFilmicToneMapping;
   api.renderer.toneMappingExposure=.95;
 
@@ -200,8 +219,11 @@ export function createEnergyScene(api, services) {
   // then descends on the house corner before entering the DC compartment.
   const houseMatrix=api.houseGroup.matrixWorld.clone(),inverseHouse=houseMatrix.clone().invert();
   const over=api.roofOverhang?.()??.4;
+  let rearZ=Infinity;
   let backZ=-api.state.houseL/2-over-.10,leftX=-api.state.houseW/2-over-.10,rightX=api.state.houseW/2+over+.10;
   for(const panel of originalPanels){
+    const center=panel.getWorldPosition(new T.Vector3()).applyMatrix4(inverseHouse);
+    if(center.z<rearZ){rearZ=center.z;rearPanel=center.applyMatrix4(houseMatrix);}
     panel.geometry.computeBoundingBox();
     const b=panel.geometry.boundingBox;
     for(const x of [b.min.x,b.max.x])for(const y of [b.min.y,b.max.y])for(const z of [b.min.z,b.max.z]){
@@ -231,7 +253,7 @@ export function createEnergyScene(api, services) {
     return path;
   }
   const flowDefinitions = ENERGY_CONNECTIONS;
-  const wireRadius=.012;
+  const wireRadius=.019;
   const wires = [];
   function routeFor(def){
     const a=points[def.from],b=points[def.to],v=(x,y,z)=>new T.Vector3(x,y,z);
@@ -291,7 +313,7 @@ export function createEnergyScene(api, services) {
     const material = mat(def.color);
     const tube=addMesh(group, new T.TubeGeometry(curve, 64, wireRadius, 7, false), material, null, false);
     const arrows = [];
-    for (let i = 0; i < 4; i++) arrows.push(addMesh(group, new T.ConeGeometry(.036,.10,6), new T.MeshBasicMaterial({ color: 0xffffff }), null, false));
+    for (let i = 0; i < 4; i++) arrows.push(addMesh(group, new T.ConeGeometry(.052,.157,7), new T.MeshBasicMaterial({ color: 0xffffff }), null, false));
     wires.push({ ...def, curve, tube, material, arrows, power: 0 });
   }
   refreshAuxiliaryWiring();
@@ -368,7 +390,7 @@ export function createEnergyScene(api, services) {
     refreshAuxiliaryWiring();
     batteryBreaker.visible=!integrated&&selection.hasBattery;bmsLine.visible=!integrated&&batteryId==='solax-ld160';
     if(lastFlow)update(lastFlow);
-    fit();
+    else syncView();
     return true;
   }
 
@@ -382,27 +404,29 @@ export function createEnergyScene(api, services) {
   api.scene.background = new T.Color(0xf7faf3);
   services.resize();
 
-  function fit() {
-    const bounds=new T.Box3().setFromObject(api.houseGroup);
-    for(const object of [equipmentGroup,inverter,battery,bus,epsBoard,mainBoard,pole])if(object?.visible)bounds.expandByObject(object);
-    for(const wire of wires){if(wire.id==='battery'&&currentBattery==='none')continue;for(const point of routeFor(wire))bounds.expandByPoint(point);}
-    bounds.expandByScalar(.4*scale);
-    const center=bounds.getCenter(new T.Vector3());
-    api.controls.dispatchEvent({ type: 'start' });
-    api.camera.fov = 34;
-    api.camera.updateProjectionMatrix();
-    const vfov = api.camera.fov * Math.PI / 180;
-    const hfov = 2 * Math.atan(Math.tan(vfov / 2) * api.camera.aspect);
-    const outward=new T.Vector3(-1.05,.95,1.4).normalize();
-    const right=new T.Vector3().crossVectors(new T.Vector3(0,1,0),outward).normalize(),vertical=new T.Vector3().crossVectors(outward,right);
-    let distance=6;
-    for(const x of [bounds.min.x,bounds.max.x])for(const y of [bounds.min.y,bounds.max.y])for(const z of [bounds.min.z,bounds.max.z]){
-      const offset=new T.Vector3(x,y,z).sub(center);
-      distance=Math.max(distance,offset.dot(outward)+Math.max(Math.abs(offset.dot(right))/(Math.tan(hfov/2)*.90),Math.abs(offset.dot(vertical))/(Math.tan(vfov/2)*.82)));
-    }
-    api.controls.target.copy(center);
-    api.camera.position.copy(center).add(outward.multiplyScalar(distance));
-    api.controls.update();
+  const framing=createHouseCamera(api,house,{hx,hz,scale,roofY,points});
+  function fit(keepBearing=false){
+    adjustResolution();
+    framing.fit(interior,focusDevice,keepBearing);
+  }
+  const external=[inverter,battery,bus,epsBoard,mainBoard,batteryBreaker,bmsLine,pole,pvEdgeJunction,...wires.flatMap(w=>[w.tube,...w.arrows])];
+  const serviceGroup=new T.Group();serviceGroup.name='energy-service-area';group.add(serviceGroup);
+  for (const item of external)serviceGroup.add(item);
+  function syncView(){
+    house.setInteriorView(interior,focusDevice);
+    weatherArt.root.visible=!focusDevice;
+    serviceGroup.visible=!interior;
+    if(equipmentGroup)equipmentGroup.visible=!interior;
+    if(!lastFlow)return;
+    const {weather,nightRain,gridAvailable}=lastFlow.config;
+    const lit=house.snapshot().devices.some(d=>d.id==='lamp'&&d.powered);
+    const raining=weather==='rain'||nightRain;
+    site.update({weather,lit,raining,open:house.opened,interior});
+    // These pools of warm light are all on the illustrated lighting circuit.
+    const warmth=lit?({night:7.6,rain:3.5,cloud:1.8,sun:.68}[weather])*roomScale**2:0;
+    warmLights.forEach((light,i)=>{light.intensity=warmth*[1,.94,.61][i];});
+    gridLamp.material.emissive.setHex(gridAvailable?0x20f59e:0xff4333);
+    gridLamp.material.emissiveIntensity=gridAvailable?1.2:1.6;
   }
   fit();
 
@@ -418,6 +442,8 @@ export function createEnergyScene(api, services) {
       wire.power = values[wire.id];
       wire.tube.visible=wiring.visible.has(wire.id);
       wire.material.color.setHex(Math.abs(wire.power) > 1e-8 ? wire.color : 0xa5a8a3);
+      wire.material.emissive.setHex(wire.color);
+      wire.material.emissiveIntensity=Math.abs(wire.power)>1e-8?(flow.config.weather==='night'?.97:.28):0;
       for (const arrow of wire.arrows) arrow.visible = wire.tube.visible&&Math.abs(wire.power) > 1e-8;
     }
     for (let i = 0; i < batteryBars.length; i++) {
@@ -428,21 +454,35 @@ export function createEnergyScene(api, services) {
     gridLamp.material.color.setHex(flow.config.gridAvailable ? 0x36bd88 : 0xd56655);
     const night = flow.config.weather === 'night';
     const rain=flow.config.weather==='rain',cloudy=flow.config.weather==='cloud';
-    weatherArt.update(flow.config.weather);
-    api.scene.background.setHex(night?0xe8f0fc:rain?0xe0eaf0:cloudy?0xedf2f4:0xfffaed);
-    boardMaterial.color.setHex(night?0xdde9f6:rain?0xd9e4e8:cloudy?0xe6eddf:0xf0eddb);
-    services.sun.intensity = night?.65:rain?.70:cloudy?.90:1.35;
-    fillLight.intensity=night?.32:.28;frontLight.intensity=night?.30:.42;
+    weatherArt.update(flow.config.weather,flow.config);
+    api.scene.background.setHex(night?0x101e36:rain?0x9bb3be:cloudy?0xd9e4e8:0xf4efde);
+    services.sun.color?.setHex(night?0x9bbfff:rain?0xb0d3f7:cloudy?0xe3f0ff:0xffeed2);
+    services.sun.intensity=night?.51:rain?.84:cloudy?1.28:1.76;
+    fillLight.color.setHex(night?0x799eee:rain?0xbdd9ff:0xf4faff);
+    fillLight.groundColor.setHex(night?0x586590:rain?0x8e9ba6:0xe8cfb0);
+    fillLight.intensity=night?.55:rain?1.10:1.13;
+    frontLight.color.setHex(night?0x7eafff:rain?0xcce1ff:0xfff7e5);
+    frontLight.intensity=night?.29:rain?.49:.58;
+    ambientLight.intensity=night?.026:.085;
+    syncView();
   }
 
-  function setHouseOpen(open){
-    house.setOpen(open);
+  function setView(view,device=null){
+    const open=view!=='closed';
+    interior=view==='interior';
+    focusDevice=interior&&house.appliancePoint(device)?device:null;
+    const changed=open!==house.opened;
+    if(changed)house.setOpen(open);
+    syncView();
+    if(!changed){fit();return;}
     pvEdgeJunction.position.copy(fascia[0]).y+=house.roofLift;
-    points.pv.copy(pvLabelPoint).y+=house.roofLift;
+    points.pv.copy(open&&rearPanel?rearPanel:pvLabelPoint).y+=house.roofLift;
     points.load.copy(open?house.entryWorld:loadLabelPoint);
     for(const wire of wires){wire.curve=makeCurve(routeFor(wire));wire.tube.geometry.dispose();wire.tube.geometry=new T.TubeGeometry(wire.curve,64,wireRadius,7,false);}
     fit();
   }
+
+  function setHouseOpen(open){setView(open?'open':'closed');}
 
   let motionTime = 0, lastTime = null;
   const up = new T.Vector3(0, 1, 0);
@@ -453,6 +493,7 @@ export function createEnergyScene(api, services) {
     lastTime = time;
     house.tick(motionTime);
     weatherArt.tick(motionTime);
+    site.tick(motionTime);
     for (const wire of wires) {
       if (Math.abs(wire.power) < 1e-8) continue;
       for (let i = 0; i < wire.arrows.length; i++) {
@@ -476,6 +517,7 @@ export function createEnergyScene(api, services) {
       if(materials.some(mat=>mat?.clippingPlanes?.some(plane=>plane.distanceToPoint(hit.point)<0)))continue;
       let object = hit.object;
       while (object && object !== group) {
+        if (object.userData.applianceId) return object.userData.applianceId;
         if (object.userData.energyNode) return object.userData.energyNode;
         object = object.parent;
       }
@@ -496,7 +538,10 @@ export function createEnergyScene(api, services) {
     disposeEnergyObjects(group);
     for (const [object, visible] of saved.visible) object.visible = visible;
     api.scene.background = saved.background;
+    framing.restore();
     services.sun.intensity = saved.sunIntensity;
+    if(saved.sunColor)services.sun.color.copy(saved.sunColor);
+    if(saved.pixelRatio&&api.renderer.getPixelRatio()!==saved.pixelRatio)api.renderer.setPixelRatio(saved.pixelRatio);
     services.sunMesh.visible = saved.sunVisible;
     api.renderer.toneMapping=saved.toneMapping;
     api.renderer.toneMappingExposure=saved.toneMappingExposure;
@@ -507,5 +552,5 @@ export function createEnergyScene(api, services) {
     api.controls.update();
     api.camera.updateProjectionMatrix();
   }
-  return { update, tick, fit, pick, project, setEquipment, setHouseOpen, houseReady:house.ready, houseSnapshot:house.snapshot, wirePaths:()=>wires.map(wire=>({id:wire.id,from:wire.from,to:wire.to,visible:wire.tube.visible,power:wire.power,points:routeFor(wire).map(p=>p.toArray())})), dispose, group };
+  return { update, tick, fit, pick, project, setEquipment, setHouseOpen, setView, houseReady:house.ready, houseSnapshot:house.snapshot, wirePaths:()=>wires.map(wire=>({id:wire.id,from:wire.from,to:wire.to,visible:wire.tube.visible,power:wire.power,points:routeFor(wire).map(p=>p.toArray())})), dispose, group };
 }

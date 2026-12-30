@@ -12,7 +12,7 @@ const scripts=['test-design-model','test-design-delivery','test-design-transfer'
   'test-design-workspace-pure','test-equipment-library','test-sigen-components','test-ld160'];
 const checks=scripts.map(id=>({id,args:[`tools/${id}.mjs`]}));
 checks.push({id:'test-design-drawings-pure',args:['tools/test-design-drawings.mjs','--pure']},
-  {id:'test-energy-model-equipment',args:['--test','--test-reporter=tap','tools/test-energy-model.mjs','tools/test-energy-equipment.mjs']},
+  {id:'test-energy-model-equipment',args:['--test','--test-reporter=tap','tools/test-energy-model.mjs','tools/test-energy-equipment.mjs','tools/test-energy-house-visuals.mjs']},
   {id:'check-inline-js',args:['tools/check-inline-js.mjs']});
 if(process.argv.includes('--dom'))checks.push({id:'test-energy-merged-dom',args:['tools/test-energy-merged.mjs']});
 const results=[];

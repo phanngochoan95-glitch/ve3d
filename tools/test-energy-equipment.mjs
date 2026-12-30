@@ -204,11 +204,14 @@ test('closing during interior loading leaves no late attached scene',async()=>{
   scene.setHouseOpen(true);scene.dispose();assert.equal(await pending,false);
   assert.equal(api.houseGroup.visible,true);assert.equal(api.scene.getObjectByName('energy-presentation'),undefined);
 });
-test('night keeps a light background with reduced fill and restores renderer exposure on exit',()=>{
+test('night dims the sky and the fallback background and restores renderer exposure on exit',()=>{
   const {api,services}=fixture(),previous=services.sun.intensity,scene=createEnergyScene(api,services);
   scene.update(calculateEnergyFlow({installedKwp:5.58,weather:'sun'}));const daySun=services.sun.intensity;
   scene.update(calculateEnergyFlow({installedKwp:5.58,weather:'night'}));
-  assert.ok(api.scene.background.r>.6&&api.scene.background.g>.6&&api.scene.background.b>.6);
+  const sky=scene.group.getObjectByName('energy-sky');
+  assert.equal(sky.material.uniforms.night.value,1);
+  assert.ok(api.scene.background.b<.12&&api.scene.background.r<api.scene.background.b);
+  assert.equal(api.scene.background.getHex(),sky.material.uniforms.ground.value.getHex());
   assert.ok(services.sun.intensity>0&&services.sun.intensity<daySun);
   assert.equal(api.renderer.toneMapping,T.ACESFilmicToneMapping);assert.equal(api.renderer.toneMappingExposure,.95);
   scene.dispose();assert.equal(services.sun.intensity,previous);assert.equal(api.renderer.toneMapping,T.ReinhardToneMapping);assert.equal(api.renderer.toneMappingExposure,1.23);

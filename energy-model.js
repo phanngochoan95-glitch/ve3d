@@ -21,6 +21,7 @@ export function calculateEnergyFlow(input = {}) {
     inverterKw: clamp(finite(input.inverterKw, 5), 0.1, 1000),
     loadKw: clamp(finite(input.loadKw, 2.5), 0, 1000),
     weather: Object.hasOwn(ENERGY_WEATHER, input.weather) ? input.weather : 'sun',
+    nightRain: input.weather === 'night' && input.nightRain === true,
     topology: input.topology === 'grid' ? 'grid' : 'hybrid',
     gridAvailable: input.gridAvailable !== false,
     allowExport: input.allowExport !== false,
@@ -72,16 +73,16 @@ export const formatEnergyKw = value => `${new Intl.NumberFormat('vi-VN', { minim
 export function describeEnergyFlow(flow) {
   const f = formatEnergyKw;
   if (flow.status === 'anti-islanding') return {
-    title: 'Có nắng, nhưng hệ hòa lưới vẫn ngắt.', tone: 'warning',
+    title: flow.availablePvKw > 0 ? 'Có nắng, nhưng hệ hòa lưới vẫn ngắt.' : 'Mất lưới, inverter hòa lưới đã ngắt.', tone: 'warning',
     body: 'Khi mất lưới, inverter chỉ hòa lưới dừng để chống phát điện vào lưới đã mất điện. Muốn cấp điện dự phòng cần hệ hỗ trợ EPS/backup và cấu hình tải phù hợp.',
   };
-  if (flow.config.installedKwp === 0) return {
+  if (flow.config.installedKwp === 0 && flow.config.gridAvailable && !flow.batteryDischargeKw) return {
     title: 'Mái này chưa có tấm pin hoạt động.', tone: 'neutral',
     body: 'Quay về thiết kế để xếp pin. Công suất PV trong phần trình bày luôn lấy từ số tấm thực sự đã đặt, không dùng công suất mẫu.',
   };
   const parts = [];
   if(flow.config.weather==='rain')parts.push('Trời mưa trong cảnh minh họa; mức PV giả định bằng tình huống nhiều mây.');
-  if (flow.config.weather === 'night') parts.push('Ban đêm, PV không phát điện.');
+  if (flow.config.weather === 'night') parts.push(flow.config.nightRain?'Mưa đêm, PV không phát điện.':'Ban đêm, PV không phát điện.');
   else parts.push(`PV đang cấp ${f(flow.pvKw)} hữu ích.`);
   if (flow.batteryChargeKw > 0) parts.push(`Sạc lưu trữ ${f(flow.batteryChargeKw)}.`);
   if (flow.batteryDischargeKw > 0) parts.push(`Lưu trữ cấp ${f(flow.batteryDischargeKw)}.`);
@@ -92,9 +93,9 @@ export function describeEnergyFlow(flow) {
   if (flow.config.batteryEnabled && flow.config.topology === 'hybrid' && flow.config.batterySoc <= flow.config.reserveSoc)
     parts.push(`Lưu trữ đã chạm mức dự phòng ${flow.config.reserveSoc}%, nên không xả thêm.`);
   const title = flow.unservedLoadKw > 0 ? 'Nguồn hiện tại chưa cấp đủ tải.'
-    : !flow.config.gridAvailable ? 'Tải được cấp qua ngõ dự phòng EPS.'
+    : !flow.config.gridAvailable ? flow.servedLoadKw ? 'Tải được cấp qua ngõ dự phòng EPS.' : 'Đang mất lưới, không có tải yêu cầu.'
       : flow.gridImportKw > 0 ? 'Lưới đang bù phần điện còn thiếu.'
-        : flow.gridExportKw > 0 ? 'Đủ tải, đủ sạc, còn điện dư.'
+        : flow.gridExportKw > 0 ? 'Điện dư đang được đưa ra lưới.'
           : flow.batteryChargeKw > 0 ? 'Điện mặt trời vừa cấp tải vừa sạc.'
             : flow.batteryDischargeKw > 0 ? 'Lưu trữ đang cấp điện cho tải.' : 'Nguồn hiện tại đáp ứng tải.';
   return { title, body: parts.join(' '), tone: flow.unservedLoadKw > 0 ? 'warning' : 'normal' };

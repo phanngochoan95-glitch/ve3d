@@ -1,0 +1,189 @@
+/* The interactive workspace shares the type, surfaces and accents of the
+   energy viewer. The public read-only viewer keeps its original layout. */
+#root.studio {
+  --surface:#fcfbf6; --surface-raised:#f0f2eb;
+  --ink-primary:#1d3440; --ink-secondary:#334c54; --ink-muted:#586b72;
+  --accent:#147568; --accent-hover:#125e55; --accent-subtle:#dceee6; --accent-border:#afd4c7;
+  --border:#dcded5; --border-hover:#a1b7ae; --shadow-xs:0 1px 2px #1e3e3a08;
+  --float:0 4px 18px #18363a14,0 1px 3px #18363a0a; --float-surface:#fffef9f5;
+  --gutter:clamp(16px,1.55vw,24px);
+  height:100%; height:100dvh; display:flex; flex-direction:column;
+  font-family:"Segoe UI",system-ui,sans-serif; background:var(--surface); color:var(--ink-primary);
+}
+.studio #app {position:relative; flex:1; min-height:0; height:auto}
+.studio :is(button,select,summary) {touch-action:manipulation}
+.studio :is(button,select,input,summary):focus-visible {outline:3px solid var(--accent); outline-offset:2px}
+.studio :is(.studio-header,.studio-title,.studio-actions,.studio-actions button) {
+  display:flex; align-items:center; gap:10px;
+}
+.studio .studio-header {
+  flex:none; padding:12px 24px; border-bottom:1px solid var(--border); justify-content:space-between;
+}
+.studio .studio-title {gap:13px; white-space:nowrap}
+.studio-mark {
+  display:grid; place-items:center; width:43px; height:46px; background:#173e42; color:#ffdc8d;
+  clip-path:polygon(50% 0,95% 23%,95% 77%,50% 100%,5% 77%,5% 23%);
+}
+.studio-mark svg {width:26px; height:26px}
+.studio-title p {font-size:10px; letter-spacing:1.45px; font-weight:750; line-height:1.4; color:var(--ink-muted)}
+.studio-title h1 {margin:2px 0 0; font-size:23px; line-height:1.26; letter-spacing:-.65px}
+#studioActions button {
+  position:static; font:600 13px/1.25 "Segoe UI",system-ui,sans-serif; min-height:42px; padding:9px 14px;
+  white-space:nowrap; border-radius:9px; gap:8px; box-shadow:none; cursor:pointer;
+}
+#studioActions .energy-launch {background:var(--accent); border-color:var(--accent); color:white}
+#studioActions .energy-launch:hover {background:var(--accent-hover)}
+#studioActions .energy-launch svg {color:#ffdc8d}
+#studioActions .energy-launch small {display:none}
+#studioActions .energy-launch>span:last-child {margin:0 0 0 4px; line-height:1; color:inherit; font-size:17px}
+
+/* Property inspector */
+.studio #panel {padding:0 var(--gutter) 24px; scrollbar-color:#bdc9c2 transparent; overscroll-behavior:contain}
+.studio #panel::-webkit-scrollbar-thumb {background:#bdc9c2}
+.studio .dw-workspace {font-family:inherit}
+.studio .dw-header {top:0; padding:19px 0 0}
+.studio .dw-title-row {gap:8px; align-items:center}
+.studio .dw-title-row h2 {font-size:17px; letter-spacing:-.32px; font-weight:650; color:var(--ink-primary)}
+.studio .dw-revision {font:500 11px "Segoe UI",system-ui,sans-serif; color:var(--ink-muted)}
+.studio .dw-summary {font-size:15px; margin:3px 0 13px; font-weight:650; color:var(--accent)}
+.studio .dw-tabs {gap:1px; padding:2px 0 0; scrollbar-width:none}
+.studio .dw-tabs .dw-button {
+  min-width:0; flex:1 1 auto; padding:6px 4px; font-size:12px; font-weight:600;
+  border-radius:6px 6px 0 0; color:var(--ink-muted); background:none;
+}
+.studio .dw-tabs .dw-button.is-active {color:var(--accent-hover); background:var(--accent-subtle)}
+.studio .dw-content {padding-top:18px}
+.studio .dw-section-heading:not(:first-child) {border-top:1px solid var(--border); margin-top:22px; padding-top:17px}
+.studio .dw-section-heading h3 {font-size:15px; font-weight:650; letter-spacing:-.18px}
+.studio .dw-note {font-size:12px; line-height:1.5}
+.studio .dw-form {gap:12px}
+.studio .dw-field {gap:5px; font-size:12px; font-weight:550}
+.studio .dw-field :is(select,input:not([type=checkbox]),textarea),.studio .dw-object-picker select,.studio .dw-points-table input {
+  min-height:40px; padding:8px 10px; background:#fffffc; font:500 13px "Segoe UI",system-ui,sans-serif;
+  font-variant-numeric:tabular-nums; color:var(--ink-primary); border-radius:7px; border-color:#d3dad2;
+}
+.studio .dw-button {border-radius:7px}
+.studio .dw-content .dw-primary {font-size:13px; min-height:41px}
+.studio .dw-preset-row {grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin-bottom:12px}
+.studio .dw-preset-row .dw-button {flex-direction:column; padding:9px 1px 7px; gap:6px; min-height:64px; font-size:11px}
+.studio .dw-preset-row .dw-button::before {
+  content:""; display:block; width:29px; height:23px; background:#4c8379;
+}
+.studio #dw-footprint-preset-l::before {clip-path:polygon(0 0,44% 0,44% 55%,100% 55%,100% 100%,0 100%)}
+.studio #dw-footprint-preset-t::before {clip-path:polygon(0 0,100% 0,100% 40%,70% 40%,70% 100%,30% 100%,30% 40%,0 40%)}
+.studio #dw-footprint-preset-trapezoid::before {clip-path:polygon(19% 0,81% 0,100% 100%,0 100%)}
+.studio .dw-footprint-preview {
+  background-color:#f5f6ee;
+  background-image:linear-gradient(#1b615110 1px,transparent 1px),linear-gradient(90deg,#1b615110 1px,transparent 1px);
+  background-size:16px 16px;
+}
+.studio .dw-footprint-preview polygon {fill:#acd7c8b3; stroke-width:1.7}
+.studio .dw-table caption {font-weight:650; color:var(--ink-secondary)}
+.studio .dw-check-field input {accent-color:var(--accent)}
+
+/* Controls over the canvas */
+.studio #canvasWrap {isolation:isolate; overflow:hidden}
+.studio #hint {display:none}
+.studio :is(.cam-presets-row,.studio-layers,.dw-toolbar,#houseDirOverlay) {
+  position:absolute; padding:5px; border:1px solid #405e502b; border-radius:12px;
+  background:var(--float-surface); color:var(--ink-primary); box-shadow:var(--float);
+}
+.studio .cam-presets-row,.studio .studio-layers {display:flex; gap:3px; right:18px; z-index:14}
+.studio .cam-presets-row {top:18px}
+.studio .studio-layers {top:47%; flex-direction:column; transform:translateY(-50%)}
+.studio :is(.cam-btn,.studio-layers button,.dw-tool.dw-button) {
+  flex:auto; display:flex; align-items:center; justify-content:center;
+  background:transparent; color:var(--ink-secondary); font:600 12px/1.3 "Segoe UI",system-ui,sans-serif;
+  gap:7px; padding:0 11px; min-height:37px; border:none; border-radius:8px; cursor:pointer; box-shadow:none;
+}
+.studio :is(.dw-tool-icon,.cam-btn svg) {display:flex; flex:none}
+.studio .studio-layers button {width:38px; padding:0}
+.studio .studio-layers button:disabled {opacity:.45; cursor:wait}
+.studio :is(.studio-layers button,.cam-btn,.dw-tool)[aria-pressed=true] {background:var(--accent-subtle); color:var(--accent-hover)}
+.studio :is(.cam-btn,.studio-layers button,.dw-tool):hover:not(:disabled) {background:#e0e8df; color:var(--accent-hover); transform:none}
+.studio #houseDirOverlay {width:min(410px,100% - 36px); top:18px; left:18px; right:auto; margin:0; padding:5px 5px 5px 13px; z-index:24; transition:none; animation:none}
+.studio #houseDirOverlay.collapsed {width:fit-content; max-width:calc(100% - 36px)}
+.studio .house-dir-header {cursor:pointer; min-height:37px; user-select:none}
+.studio .house-dir-label {display:flex; align-items:center; gap:8px; font-weight:600; font-size:12px}
+.studio .house-dir-label b {font-variant-numeric:tabular-nums}
+.studio .house-dir-label svg {color:var(--accent); flex:none}
+.studio .overlay-toggle-btn {min-width:34px; min-height:36px; padding:0; border:none; box-shadow:none; font-size:15px; background:transparent}
+.studio .overlay-collapsible {padding:5px 12px 5px 4px}
+.studio input[type=range]::-webkit-slider-runnable-track {background:linear-gradient(90deg,var(--accent),#96c4ae)}
+.studio .dir-btn.active {box-shadow:none}
+.studio .dw-toolbar {bottom:22px; padding:7px; width:fit-content}
+.studio .dw-tool.dw-button {flex:1 0 auto; min-width:68px; min-height:42px; padding:0 13px}
+.studio .dw-tool-label {font-size:13px}
+.studio .dw-tool kbd {font-size:10px; padding:1px 3px; border-radius:4px; background:#2946460a; border:1px solid #2946461c}
+.studio .dw-tool.dw-button[aria-pressed=true] {background:var(--accent); color:white}
+.studio .dw-tool[aria-pressed=true] kbd {background:#ffffff12; color:inherit; border-color:#ffffff47}
+.studio .dw-tool-hint {color:var(--ink-muted); margin:6px auto 2px; font:11.5px/1.35 "Segoe UI",system-ui,sans-serif}
+.energy-presenting .canvas-wrap > :is(.cam-presets-row,.studio-layers) {display:none!important}
+@media (min-width:761px) {
+  .studio #panel {width:clamp(345px,26vw,420px); animation:none}
+}
+@media (min-width:761px) and (max-width:1040px) {
+  .studio #panel {width:322px}
+  .studio .dw-tabs .dw-button {font-size:11px}
+  .studio .cam-btn span,.studio .dw-tool kbd {display:none}
+  .studio .dw-tool.dw-button {padding:0 7px; min-width:56px}
+}
+@media (max-width:760px) {
+  .studio .studio-header {padding:9px 12px; gap:5px}
+  .studio .studio-title,.studio .studio-actions {gap:6px}
+  .studio-mark {width:31px; height:36px}
+  .studio-mark svg {width:21px; height:21px}
+  .studio-title p {font-size:8px; letter-spacing:.95px}
+  .studio-title h1 {font-size:17px; letter-spacing:-.4px}
+  #studioActions button {min-height:40px; min-width:40px; padding:7px; gap:4px}
+  #studioActions .dw-button span,#studioActions .energy-launch>span:last-child {display:none}
+  #studioActions .energy-launch span b {font-size:11px}
+  #studioActions .energy-launch svg {width:16px}
+  .studio .cam-presets-row {top:10px; right:10px; padding:3px; gap:0}
+  .studio .cam-btn {min-width:39px; min-height:40px; padding:0 6px}
+  .studio .cam-btn span {display:none}
+  .studio #houseDirOverlay {top:10px; left:10px; max-height:calc(100% - 20px); overflow:auto; width:calc(100% - 20px); padding:3px 3px 3px 9px}
+  .studio .house-dir-header {min-height:40px; gap:2px}
+  .studio .house-dir-label {gap:5px; font-size:11px}
+  .studio .studio-layers {right:10px; top:32%; padding:3px}
+  .studio .studio-layers button {min-height:40px}
+  .studio #fab {right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); width:auto; height:44px; padding:0 15px; border-radius:10px; gap:8px; font-weight:600; font-size:13px; box-shadow:var(--float)}
+  .studio .dw-toolbar {width:fit-content; bottom:calc(68px + env(safe-area-inset-bottom)); padding:5px}
+  .studio .dw-tool.dw-button {flex:1 1 auto; flex-direction:column; gap:3px; min-width:48px; min-height:50px; padding:4px 10px}
+  .studio .dw-tool-label,.studio .dw-tool-hint {font-size:11px}
+  .studio .dw-tool-hint {margin:4px 0 1px}
+  .studio .panel-open :is(.dw-toolbar,.studio-layers),.studio .sheet-handle {display:none}
+  .studio #app.panel-open .panel-backdrop {display:none}
+  .studio #panel {padding-bottom:calc(24px + env(safe-area-inset-bottom)); box-shadow:0 -6px 24px #1733301a}
+  .studio #panelClose {position:sticky; top:8px; margin:0 0 -40px auto; z-index:12; width:40px; height:40px; border-radius:9px; font-size:15px}
+  .studio .dw-header {padding-top:12px}
+  .studio .dw-header .dw-title-row {padding-right:60px; justify-content:flex-start; gap:12px}
+  .studio .dw-header .dw-revision {font-size:10px}
+  .studio .dw-summary {margin-bottom:6px; font-size:14px}
+  .studio .dw-tabs .dw-button,.studio .dw-field :is(select,input:not([type=checkbox])),.studio .dw-content .dw-primary {min-height:44px}
+  .studio .dw-content {padding-top:12px}
+}
+@media (max-width:415px) {
+  .studio .studio-mark,#studioActions .energy-launch svg {display:none}
+  .studio .house-dir-overlay.collapsed .house-dir-label {font-size:0; gap:3px}
+  .studio .house-dir-overlay.collapsed .house-dir-label b {font-size:12px}
+}
+@media (max-width:355px) {
+  .studio-title p {display:none}
+  .studio-title h1 {font-size:15px}
+  #studioActions button {min-width:34px; padding:5px}
+  .studio .dw-tabs .dw-button {font-size:11px}
+  .studio .dw-tool.dw-button {padding-inline:6px}
+}
+@media (max-height:530px) {
+  .studio .studio-header {padding:5px 12px}
+  .studio .studio-title p,.studio-mark,.studio .dw-tool-hint,.studio .dw-tool kbd {display:none}
+  .studio .dw-toolbar {bottom:8px; padding:3px}
+  .studio .dw-tool.dw-button {min-height:37px; flex-direction:row; padding:0 6px}
+  .studio .studio-layers {top:50%}
+  .studio .dw-tool-icon {display:none}
+  .studio #fab {bottom:8px}
+}
+@media print {
+  .studio .studio-header,.studio-layers,.studio .cam-presets-row {display:none!important}
+}

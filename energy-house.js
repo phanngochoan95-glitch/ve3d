@@ -1,15 +1,15 @@
-import {loadInteriorAsset,disposeEnergyObjects} from './energy-equipment.js';
+import {createHouseInterior} from './energy-house-interior.js';
+import {createHouseAppliance} from './energy-appliances.js';
 import {allocateHouseLoads,HOUSE_LOADS} from './energy-house-loads.js';
 
 // A presentation cutaway, based on the real footprint and orientation. Its
 // illustrative rooms never replace the surveyed geometry or design data.
 export function createEnergyHouse(api,parent,{originalPanels=[],outlines=[]}={}){
   const T=api.THREE,W=api.state.houseW,L=api.state.houseL,H=api.state.wallH;
-  const unit=1;
   const savedHouseVisible=api.houseGroup.visible;
   const savedClipping=api.renderer.localClippingEnabled;
   api.renderer.localClippingEnabled=true;
-  // Remove the front half of the roof at its surveyed elevation.
+  // The remaining roof strip is behind the kitchen, at surveyed elevation.
   // Never stretch walls or lift the roof to expose the interior.
   const roofCut=new T.Plane(new T.Vector3(0,0,-1),0);
   const roofMaterials=new Set();
@@ -18,10 +18,10 @@ export function createEnergyHouse(api,parent,{originalPanels=[],outlines=[]}={})
     clone.clippingPlanes=opened?[roofCut]:[];clone.clipShadows=true;
     roofMaterials.add(clone);return clone;
   }
-  let opened=false,disposed=false,panelAsset=null,allocation=allocateHouseLoads(null);
+  let opened=false,interiorView=false,disposed=false,panelAsset=null,allocation=allocateHouseLoads(null);
   const room=new T.Group();room.name='energy-house-interior';room.visible=false;
   room.matrix.copy(api.houseGroup.matrixWorld);room.matrixAutoUpdate=false;parent.add(room);
-  roofCut.setFromNormalAndCoplanarPoint(new T.Vector3(0,0,-1).transformDirection(room.matrix),new T.Vector3().setFromMatrixPosition(room.matrix));
+  roofCut.setFromNormalAndCoplanarPoint(new T.Vector3(0,0,-1).transformDirection(room.matrix),new T.Vector3(0,0,-.305*L).applyMatrix4(room.matrix));
   const roof=new T.Group();roof.name='energy-house-cutaway-roof';roof.visible=false;parent.add(roof);
   const fallbackPanels=new T.Group();fallbackPanels.name='energy-house-fallback-panels';roof.add(fallbackPanels);
   function cloneMesh(source){
@@ -30,115 +30,117 @@ export function createEnergyHouse(api,parent,{originalPanels=[],outlines=[]}={})
     mesh.castShadow=false;mesh.receiveShadow=false;return mesh;
   }
   for(const slope of api.getSlopes?.()||[])if(slope.mesh?.geometry)roof.add(cloneMesh(slope.mesh));
+  // Close the rear attic with the actual measured gable or hip end. The same
+  // clipping plane hides the near end and retracts it on a rear camera orbit.
+  for(const source of api.houseGroup.children){
+    if(!source.userData.isGableCap&&!source.userData.isHipEnd)continue;
+    const cap=cloneMesh(source);
+    if(source.userData.isGableCap)cap.material.side=T.DoubleSide;
+    cap.name='energy-cutaway-roof-end';
+    roof.add(cap);
+  }
   for(const source of originalPanels){const clone=cloneMesh(source);clone.userData.energyNode='pv';fallbackPanels.add(clone);}
-  const material=color=>new T.MeshStandardMaterial({color,roughness:.88,metalness:.03});
-  const wallMaterial=material(0xeae7de),floorMaterial=material(0xe6d7ba),trimMaterial=material(0xc9bd9f);
-  const lineMaterial=new T.LineBasicMaterial({color:0x668d93,transparent:true,opacity:.45});
-  function box(target,size,mat,position,edge=false){
-    const mesh=new T.Mesh(new T.BoxGeometry(...size),mat);mesh.position.set(...position);mesh.receiveShadow=true;target.add(mesh);
-    if(edge)mesh.add(new T.LineSegments(new T.EdgesGeometry(mesh.geometry),lineMaterial));
-    return mesh;
-  }
-  box(room,[W,.18,L],floorMaterial,[0,.01,0],true);
-  const tile=new T.GridHelper(Math.max(W,L),Math.max(4,Math.round(Math.max(W,L))),0xd8c7a6,0xe8dcc4);
-  tile.position.y=.105;tile.scale.set(W/Math.max(W,L),1,L/Math.max(W,L));room.add(tile);
-  box(room,[W*.45,.018,L*.44],material(0xcbeee1),[-W*.245,.115,L*.10]);
-  box(room,[W*.42,.018,L*.28],material(0xdceef4),[W*.26,.115,-L*.26]);
-  const walls=[];
-  for(const [axis,sign]of [['x',-1],['x',1],['z',-1],['z',1]]){
-    const x=axis==='x'?sign*(W/2-.08):0,z=axis==='z'?sign*(L/2-.08):0;
-    const wall=box(room,axis==='x'?[.16,H-.12,L]:[W,H-.12,.16],wallMaterial,[x,(H+.12)/2,z],true);
-    wall.name=`cutaway-wall-${axis}-${sign}`;walls.push({wall,axis,sign});
-    box(room,axis==='x'?[.2,.16,L]:[W,.16,.2],trimMaterial,[x,.18,z]);
-  }
-  // Short dividers keep the layout legible from any camera angle.
-  box(room,[.12,.68,L*.40],wallMaterial,[W*.04,.45,-L*.24],true);
-  const entries={
-    lamp:{x:-W*.39,z:L*.28,height:1.72*unit},
-    tv:{x:-W*.27,z:-L*.26,height:1.06*unit},
-    fridge:{x:W*.34,z:-L*.33,height:1.90*unit},
-    fan:{x:-W*.12,z:L*.13,height:.38*unit,y:Math.max(1.8,H-.48)},
-    washer:{x:W*.34,z:L*.09,height:1.03*unit},
-  };
-  const devices=new Map(),entry=new T.Vector3(0,.17,L*.30);
-  const entryWorld=entry.clone().applyMatrix4(api.houseGroup.matrixWorld);
-  for(const record of HOUSE_LOADS){
-    const p=entries[record.id],holder=new T.Group();holder.name=`house-device-${record.id}`;
+  const {entries,walls,scale,illuminate}=createHouseInterior(T,room,{width:W,length:L,height:H});
+  const V=(x,y,z)=>new T.Vector3(x,y,z);
+  const devices=new Map(), entry=V(0,.17,L*.382);
+  const entryWorld=entry.clone().applyMatrix4(room.matrix);
+  const dropX=-W/2+.16;
+  const canopyY=H-.067*scale;
+  const arrowGeometry=new T.ConeGeometry(.038*scale,.119*scale,7);
+  const arrowMaterial=new T.MeshBasicMaterial({color:0xfdfbf3,toneMapped:false});
+  const junction=new T.Mesh(new T.CylinderGeometry(.097*scale,.097*scale,.036,12),new T.MeshStandardMaterial({color:0x355954}));
+  junction.position.copy(entry);junction.name='energy-house-junction';room.add(junction);
+  for(const [index,record] of HOUSE_LOADS.entries()){
+    const p=entries[record.id], holder=new T.Group();
+    holder.name='house-device-'+record.id;
     holder.userData.energyNode='load';holder.userData.applianceId=record.id;
-    holder.position.set(p.x,p.y??.12,p.z);room.add(holder);
-    const placeholder=box(holder,[.65*unit,p.height,.48*unit],material(0xe6eeed),[0,p.height/2,0],true);
-    const indicatorMat=new T.MeshBasicMaterial({color:0x919eaa});
-    const indicator=new T.Mesh(new T.SphereGeometry(.065*unit,12,8),indicatorMat);
-    indicator.position.set(.22*unit,p.height*.80,.34*unit);holder.add(indicator);
-    const haloMat=new T.MeshBasicMaterial({color:0x32d9a2,transparent:true,opacity:.10,depthWrite:false,side:T.DoubleSide});
-    const halo=new T.Mesh(new T.CircleGeometry(.58*unit,32),haloMat);halo.rotation.x=-Math.PI/2;
-    halo.position.set(p.x,.13,p.z);room.add(halo);halo.visible=false;
-    const elbow=new T.Vector3(p.x,.17,entry.z),end=new T.Vector3(p.x,.17,p.z),curve=new T.CurvePath();
-    curve.add(new T.LineCurve3(entry,elbow));curve.add(new T.LineCurve3(elbow,end));
-    const wireMaterial=material(0xb9c7c9);
-    const wire=new T.Mesh(new T.TubeGeometry(curve,32,.024*unit,5,false),wireMaterial);wire.name='house-circuit-'+record.id;room.add(wire);
-    const arrow=new T.Mesh(new T.ConeGeometry(.075*unit,.17*unit,5),new T.MeshBasicMaterial({color:0xffffff}));room.add(arrow);
-    devices.set(record.id,{...record,holder,placeholder,indicator,halo,wire,arrow,curve,model:null,powered:false,emissive:[]});
-  }
-  const lampLight=new T.PointLight(0xffdc8e,0,Math.max(W,L),1.6);
-  lampLight.name='energy-house-lamp-light';
-  lampLight.position.set(entries.lamp.x,1.5*unit,entries.lamp.z);room.add(lampLight);
-  const roomLight=new T.PointLight(0xe9f6ff,0,Math.max(W,L)*1.3,1.6);
-  roomLight.name='energy-house-room-light';
-  roomLight.position.set(0,H-.4,0);room.add(roomLight);
+    holder.position.set(p.x,p.y,p.z);room.add(holder);
+    const appliance=createHouseAppliance(T,record.id,{height:p.height});
+    holder.add(appliance.root);
 
-  function normalizedClone(asset,height){
-    const model=asset.clone(true),bounds=new T.Box3().setFromObject(model),size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());
-    const normal=new T.Group();model.position.sub(new T.Vector3(center.x,bounds.min.y,center.z));normal.add(model);
-    normal.scale.setScalar(height/Math.max(.001,size.y));
-    model.traverse(mesh=>{
-      if(!mesh.isMesh)return;
-      mesh.material=Array.isArray(mesh.material)?mesh.material.map(m=>m.clone()):mesh.material.clone();
-      for(const mat of Array.isArray(mesh.material)?mesh.material:[mesh.material]){
-        delete mat.userData.energyLibraryShared;
-        delete mat.userData.shared;
-        if(mat.metalness!==undefined)mat.metalness=Math.min(mat.metalness,.2);
+    // A separate lane for each circuit avoids coincident tubes and stale
+    // green routes when a priority device loses power. The ceiling run follows
+    // the edge to the exposed support, then terminates on the fixed hub.
+    const y=.177, lane=entry.z-index*.066*scale;
+    const path=[entry,V(0,y,lane)];
+    if(record.id==='fan'){
+      path.push(V(dropX,y,lane),V(dropX,y,p.z),V(dropX,canopyY,p.z),V(p.x,canopyY,p.z),V(p.x,p.y+p.height,p.z));
+    }else{
+      const side=p.x<0?-1:1;
+      const x=record.id==='lamp'?p.x:record.id==='washer'?p.x-.7*scale:side*.072*W;
+      path.push(V(x,y,lane),V(x,y,p.z),V(p.x,y,p.z));
+      if(record.id==='tv'){
+        const rear=p.z-.067*scale;
+        path.push(V(p.x,y,rear),V(p.x,p.y+.22*scale,rear),V(p.x,p.y+.22*scale,p.z));
       }
-      mesh.castShadow=false;mesh.receiveShadow=true;
-    });
-    return normal;
-  }
-  const ready=Promise.all([
-    ...HOUSE_LOADS.map(async record=>{
-      const asset=await loadInteriorAsset(record.asset);if(disposed)return;
-      const d=devices.get(record.id),model=normalizedClone(asset,entries[record.id].height);
-      d.holder.remove(d.placeholder);disposeEnergyObjects(d.placeholder);d.model=model;d.holder.add(model);
-      model.traverse(mesh=>{
-        if(!mesh.isMesh)return;
-        for(const mat of Array.isArray(mesh.material)?mesh.material:[mesh.material]){
-          if(!mat.emissive)continue;
-          if((record.id==='lamp'&&mat.name==='lamp')||(record.id==='tv'&&mat.name==='metalDark')||(record.id==='washer'&&mat.name==='glass'))d.emissive.push(mat);
-        }
-      });
-    }),
-    ...[
-      {id:'loungeSofa',height:.88*unit,x:-W*.27,z:L*.08,rotation:Math.PI},
-      {id:'tableCoffee',height:.48*unit,x:-W*.27,z:-L*.07,rotation:0},
-      {id:'kitchenCabinet',height:.97*unit,x:W*.15,z:-L*.34,rotation:0},
-    ].map(async p=>{
-      const asset=await loadInteriorAsset(p.id);if(disposed)return;
-      const model=normalizedClone(asset,p.height);model.position.set(p.x,.12,p.z);model.rotation.y=p.rotation;room.add(model);
-    }),
-  ]).then(()=>{if(disposed)return false;applyPower();return true;}).catch(()=>false);
-
-  function applyPower(){
-    for(const state of allocation.devices){
-      const d=devices.get(state.id);d.powered=state.powered;
-      d.holder.userData.powered=state.powered;d.holder.userData.allocatedKw=state.allocatedKw;
-      d.indicator.material.color.setHex(state.powered?0x10d697:0x8c99a5);
-      d.halo.visible=state.powered;d.arrow.visible=state.powered;
-      d.wire.material.color.setHex(state.powered?0x18b98d:0xc1cbce);
-      for(const mat of d.emissive){mat.emissive.setHex(d.id==='lamp'?0xffd36e:d.id==='tv'?0x45bdf5:0x41d6c8);mat.emissiveIntensity=state.powered?(d.id==='lamp'?.32:.16):0;}
     }
-    lampLight.intensity=devices.get('lamp').powered?.65:0;
-    roomLight.intensity=allocation.poweredCount>0?.35:0;
+    const curve=new T.CurvePath();
+    for(let i=1;i<path.length;i++) if(path[i].distanceToSquared(path[i-1])>1e-9) curve.add(new T.LineCurve3(path[i-1],path[i]));
+    const wireMaterial=new T.MeshStandardMaterial({color:0x859197,roughness:.55,emissive:0x0c8567,emissiveIntensity:0});
+    const wire=new T.Mesh(new T.TubeGeometry(curve,80,.016*scale,6,false),wireMaterial);
+    wire.name='house-circuit-'+record.id;room.add(wire);
+    const arrow=new T.Mesh(arrowGeometry,arrowMaterial);
+    arrow.name='house-arrow-'+record.id; room.add(arrow);
+    devices.set(record.id,{holder,appliance,wire,arrow,curve,phase:index*.171,powered:false});
   }
-  function update(flow){allocation=allocateHouseLoads(flow);applyPower();}
+  const lampLight=new T.PointLight(0xffc484,0,3.85*scale,1.6);
+  lampLight.name='energy-house-lamp-light';
+  lampLight.position.set(entries.lamp.x,entries.lamp.y+entries.lamp.height*.81,entries.lamp.z);
+  room.add(lampLight);
+  // A small radial bloom at the shade, occluded by solid objects. This
+  // avoids a full-resolution postprocessing pass, including in PNG exports.
+  const bloom=new T.Mesh(new T.PlaneGeometry(1.55*scale,1.55*scale),new T.ShaderMaterial({
+    uniforms:{strength:{value:0}},
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,
+    vertexShader:`varying vec2 v;
+      void main(){
+        v=uv-.5;
+        vec4 c=modelViewMatrix*vec4(0.,0.,0.,1.);
+        c.xy+=position.xy;c.z+=.263*${scale.toFixed(6)};
+        gl_Position=projectionMatrix*c;
+      }`,
+    fragmentShader:`varying vec2 v;uniform float strength;
+      void main(){
+        float a=max(0.,1.-2.*length(v));
+        gl_FragColor=vec4(1.,.64,.20,a*a*a*strength);
+      }`,
+  }));
+  bloom.name='energy-house-lamp-bloom';bloom.position.copy(lampLight.position);
+  bloom.position.y+=.12*scale;bloom.renderOrder=3;bloom.raycast=()=>{};room.add(bloom);
+  const roomLight=new T.PointLight(0xffdaac,0,Math.max(W,L),1.6);
+  roomLight.name='energy-house-room-light';
+  roomLight.position.set(W*.17,Math.min(H-.21,2.02*scale),-L*.068);
+  room.add(roomLight);
+
+  function update(flow){
+    allocation=allocateHouseLoads(flow);
+    const weather=flow?.config?.weather||'sun';
+    for(const state of allocation.devices){
+      const d=devices.get(state.id);
+      d.powered=state.powered;
+      d.holder.userData.powered=state.powered;
+      d.holder.userData.allocatedKw=state.allocatedKw;
+      d.appliance.setPowered(state.powered,weather);
+      d.arrow.visible=d.wire.visible&&state.powered;
+      d.wire.material.color.setHex(state.powered?0x16876e:0x8e999b);
+      d.wire.material.emissiveIntensity=state.powered?(weather==='night'?.67:.23):0;
+    }
+    const lit=devices.get('lamp').powered;
+    illuminate(lit,weather);
+    bloom.visible=lit;
+    bloom.material.uniforms.strength.value=lit?(weather==='night'?.77:weather==='rain'?.44:.13):0;
+    lampLight.intensity=lit?(weather==='night'?.94:weather==='rain'?.83:.63):0;
+    roomLight.intensity=lit?(weather==='night'?.47:.31):0;
+  }
+  update(null);
+  // Keep the original cancellation contract when closed on the opening frame.
+  const ready=Promise.resolve().then(()=>!disposed);
+
+  function appliancePoint(id){
+    const d=devices.get(id);
+    return d?d.holder.position.clone().add(V(0,entries[id].height*.55,0)).applyMatrix4(room.matrix):null;
+  }
+
   function setPanelAsset(asset){
     if(panelAsset&&panelAsset!==asset)panelAsset.traverse(mesh=>{
       for(const mat of Array.isArray(mesh.material)?mesh.material:mesh.material?[mesh.material]:[])roofMaterials.delete(mat);
@@ -146,6 +148,7 @@ export function createEnergyHouse(api,parent,{originalPanels=[],outlines=[]}={})
     panelAsset=asset;fallbackPanels.visible=!asset;
     if(panelAsset){
       panelAsset.position.y=0;
+      panelAsset.visible=!(opened&&interiorView);
       panelAsset.traverse(mesh=>{
         if(!mesh.isMesh)return;
         if(!mesh.userData.energyRoofCutMaterial){
@@ -160,25 +163,62 @@ export function createEnergyHouse(api,parent,{originalPanels=[],outlines=[]}={})
       if(mat.clippingPlanes.length!==next.length){mat.clippingPlanes=next;mat.needsUpdate=true;}
     }
   }
+  const laundry=room.getObjectByName('house-laundry'),dining=room.getObjectByName('house-dining');
+  function setInteriorView(value,focus=null){
+    // As with the walls, cut away the near furniture at appliance scale.
+    // No change to the allocation, camera target or position of any appliance.
+    laundry.visible=focus!=='fridge';
+    devices.get('washer').holder.visible=laundry.visible;
+    if(dining)dining.visible=focus!=='washer'&&focus!=='fridge';
+    for(const d of devices.values()){
+      d.wire.visible=!focus;
+      d.arrow.visible=!focus&&d.powered;
+    }
+
+    interiorView=Boolean(value);
+    roof.visible=opened&&!interiorView;
+    if(panelAsset)panelAsset.visible=!(opened&&interiorView);
+  }
   function setOpen(value){
-    opened=Boolean(value);api.houseGroup.visible=opened?false:savedHouseVisible;
-    room.visible=opened;roof.visible=opened;
+    opened=Boolean(value);
+    api.houseGroup.visible=opened?false:savedHouseVisible;
+    room.visible=opened;
+    if(!opened)interiorView=false;
+    roof.visible=opened&&!interiorView;
     for(const line of outlines)line.visible=!opened;
     setPanelAsset(panelAsset);
   }
-  const localCamera=new T.Vector3(),inverse=new T.Matrix4(),up=new T.Vector3(0,1,0);
+  const localCamera=new T.Vector3(),inverse=new T.Matrix4(),up=V(0,1,0),cutPoint=new T.Vector3();
   function tick(time){
     if(!opened||disposed)return;
-    room.updateMatrixWorld(true);inverse.copy(room.matrixWorld).invert();localCamera.copy(api.camera.position).applyMatrix4(inverse);
-    for(const {wall,axis,sign}of walls)wall.visible=localCamera[axis]*sign<=0;
+    room.updateWorldMatrix(true,false);
+    inverse.copy(room.matrixWorld).invert();
+    localCamera.copy(api.camera.position).applyMatrix4(inverse);
+    for(const {wall,axis,sign} of walls) wall.visible=localCamera[axis]*sign<=0;
+    // At a rear view retreat the strip behind the back wall. Keep a single
+    // clipping plane and no roof movement or changes to measured PV geometry.
+    const azimuth=localCamera.z/Math.max(.001,Math.hypot(localCamera.x,localCamera.z));
+    const retreat=T.MathUtils.smoothstep(azimuth,-.25,.4);
+    cutPoint.set(0,0,-.305*L-(1-retreat)*(.25*L+2)).applyMatrix4(room.matrixWorld);
+    roofCut.constant=-cutPoint.dot(roofCut.normal);
     for(const d of devices.values()){
-      if(d.id==='fan'&&d.model&&d.powered)d.model.rotation.y=time*3.8;
+      d.appliance.tick(time);
       if(!d.powered)continue;
-      const phase=(time*.18+HOUSE_LOADS.findIndex(item=>item.id===d.id)*.17)%1;
+      const phase=(time*.18+d.phase)%1;
       d.arrow.position.copy(d.curve.getPointAt(phase));
       d.arrow.quaternion.setFromUnitVectors(up,d.curve.getTangentAt(phase).normalize());
     }
   }
-  function dispose(){disposed=true;api.houseGroup.visible=savedHouseVisible;api.renderer.localClippingEnabled=savedClipping;roofMaterials.clear();}
-  return {ready,room,roof,entryWorld,setOpen,setPanelAsset,update,tick,dispose,get opened(){return opened;},get roofLift(){return 0;},snapshot:()=>({opened,poweredCount:allocation.poweredCount,total:allocation.total,devices:allocation.devices.map(({id,powered,allocatedKw})=>({id,powered,allocatedKw}))})};
+  function dispose(){
+    disposed=true;
+    api.houseGroup.visible=savedHouseVisible;
+    api.renderer.localClippingEnabled=savedClipping;
+    roofMaterials.clear();
+  }
+  return {
+    ready,room,roof,entryWorld,appliancePoint,setOpen,setInteriorView,setPanelAsset,update,tick,dispose,
+    get opened(){return opened;}, get roofLift(){return 0;},
+    snapshot:()=>({opened,interiorView,poweredCount:allocation.poweredCount,total:allocation.total,
+      devices:allocation.devices.map(({id,powered,allocatedKw})=>({id,powered,allocatedKw}))}),
+  };
 }

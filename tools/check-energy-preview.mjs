@@ -7,8 +7,8 @@ import path from 'node:path';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const base=process.env.SOLAR_ENERGY_URL||'http://127.0.0.1:8148/';
 const output=path.resolve(root,process.argv.find(arg=>arg.startsWith('--output='))?.slice(9)||'verification/wired-energy-v5');
-const files=['index.html','design-workspace.css','energy-experience.css'];
-files.push(...(await readdir(root)).filter(name=>/^(?:design-|energy-|sales-kit-).*\.js$/.test(name)));
+const files=['index.html','design-workspace.css','design-studio.css','energy-experience.css','house-exterior.js'];
+files.push(...(await readdir(root)).filter(name=>/^(?:design-|energy-|sales-kit-)[\w-]+\.js$/.test(name)));
 async function walk(dir){
   for(const entry of await readdir(path.join(root,dir),{withFileTypes:true})){
     const name=dir+'/'+entry.name;

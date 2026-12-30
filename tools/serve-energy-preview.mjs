@@ -5,5 +5,6 @@ const root=new URL('../',import.meta.url);
 const {fileURLToPath}=await import('node:url');
 const server=await startStaticServer(fileURLToPath(root),port);
 console.log(`ve3d — trình bày hệ điện: http://127.0.0.1:${port}/?present=energy&roof=ton&panels=9&kwp=5.58&pvModel=longi-620`);
-console.log('Nhánh thử nghiệm riêng. Ctrl+C để dừng.');
+console.log(`Xem mưa đêm trong nhà tại http://127.0.0.1:${port}/?present=energy&view=interior&weather=night&rain=1`);
+console.log('Nhấn Ctrl+C để dừng máy chủ.');
 process.on('SIGINT',()=>server.close(()=>process.exit(0)));

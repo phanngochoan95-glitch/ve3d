@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="description" content="Mô phỏng 3D hệ điện mặt trời: xếp chuỗi pin LONGi 620W trên mọi loại mái, bóc tách khối lượng khung sắt, kiểm tra Voc/MPPT, xuất ảnh, bản vẽ mặt bằng và PDF báo giá sơ bộ." />
-<meta name="theme-color" content="#1473e6" />
+<meta name="theme-color" content="#173e42" />
 <meta property="og:title" content="Mô phỏng 3D hệ điện mặt trời" />
 <meta property="og:description" content="Đặt chuỗi pin 3D trên mọi loại mái — sức chứa, khối lượng sắt thép, kiểm tra Voc/MPPT và báo giá sơ bộ trong một trang." />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='0.9em' font-size='90'%3E%E2%98%80%EF%B8%8F%3C/text%3E%3C/svg%3E" />
@@ -318,6 +318,7 @@
   @media(max-width:760px) {.app.survey-active.panel-open .canvas-wrap {height:auto;bottom:64dvh}.app.survey-active .panel {max-height:64dvh}.app.survey-active .panel-backdrop {pointer-events:none;background:transparent;backdrop-filter:none}.survey-grid {gap:8px}}
 
 </style>
+<link rel="stylesheet" href="./design-studio.css">
 <script type="importmap">
 {
   "imports": {
@@ -341,7 +342,7 @@
       <div class="house-dir-overlay" id="houseDirOverlay">
         <div class="house-dir-header">
           <div class="house-dir-row" style="margin-bottom:0">
-            <span class="house-dir-label">🧭 Hướng nhà <b id="angleVal">0° · Bắc (0°)</b></span>
+            <span class="house-dir-label">🧭 Hướng nhà <b id="angleVal">0° · Bắc</b></span>
           </div>
           <button type="button" class="overlay-toggle-btn" id="overlayToggleBtn" title="Thu gọn / Mở rộng bảng điều hướng">▾</button>
         </div>
@@ -821,13 +822,13 @@
 </div>
 
 <!-- #10 Onboarding tour: spotlight 3 bước cho người mới lần đầu (localStorage solar3d.tour_done_v1) -->
-<div id="tourOverlay" role="dialog" aria-modal="true" aria-labelledby="tourTitle" style="display:none; position:fixed; inset:0; z-index:90;">
-  <div id="tourHighlight" aria-hidden="true" style="position:absolute; border:2.5px solid #f59e0b; border-radius:10px; box-shadow:0 0 0 4000px rgba(8,15,25,.5); pointer-events:none; transition: all .25s var(--ease-out);"></div>
-  <div id="tourCard" aria-live="polite" style="position:absolute; max-width:290px; background:#fff; border-radius:12px; padding:14px 16px; box-shadow:0 10px 30px rgba(15,23,42,.35); transition: all .25s var(--ease-out);">
+<div id="tourOverlay" role="dialog" aria-modal="true" aria-labelledby="tourTitle" style="display:none; position:fixed; inset:0; overflow:hidden; z-index:130;">
+  <div id="tourHighlight" aria-hidden="true" style="position:absolute; border:2.5px solid #f59e0b; border-radius:10px; box-shadow:0 0 0 4000px rgba(8,15,25,.5); pointer-events:none;"></div>
+  <div id="tourCard" aria-live="polite" style="position:absolute; width:290px; max-width:calc(100% - 20px); max-height:calc(100% - 20px); overflow:auto; overscroll-behavior:contain; overflow-wrap:anywhere; background:#fff; border-radius:12px; padding:14px 16px; box-shadow:0 10px 30px rgba(15,23,42,.35);">
     <div style="font-size:10.5px; font-weight:700; letter-spacing:.5px; color:#1473e6" id="tourStep">BƯỚC 1/3</div>
     <div style="font-size:14px; font-weight:700; margin:4px 0 6px; color:#0f172a" id="tourTitle"></div>
     <div style="font-size:12px; color:#475569; line-height:1.55" id="tourBody"></div>
-    <div style="display:flex; gap:8px; margin-top:12px; justify-content:space-between; align-items:center">
+    <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; justify-content:space-between; align-items:center">
       <button id="tourSkip" type="button" style="border:none; background:transparent; color:#64748b; font-size:12px; cursor:pointer; padding:12px 6px; min-height:44px; font-weight:600">Bỏ qua hướng dẫn</button>
       <button id="tourNext" type="button" class="save-btn" style="width:auto; margin:0; padding:9px 18px;">Tiếp ➜</button>
     </div>
@@ -840,6 +841,7 @@ import { kitReadOnly, stampDesign, bootKitViewer } from './sales-kit-bridge.js';
 import { normalizeDesignModel, createDesignGeometry, polygonMetrics, containsPolygon, calculateMemberBOM } from './design-model.js';
 import { resolveDesignLayout, designSlopeContains, designObstacleFootprints, rotateProjectedSlot } from './design-placement.js';
 import { createDesignRuntime } from './design-runtime.js';
+import { mountDesignStudio } from './design-studio.js';
 import { normalizeDelivery, estimateDelivery, equipmentBOM } from './design-delivery.js';
 import { roofLibraryMaterials, prepareRoofLibraryMaterials } from './design-model-assets.js';
 
@@ -892,6 +894,7 @@ const state = {
 let surveyReady=false, surveyStep=0, surveyFaceSignature="", surveyLoadingPhoto=false;
 let slopes = []; // rebuilt với house: {key,label,origin,u,v,n,uLen,vLen,uHalfAt(v),mesh}
 let energyExperience = null; // Presentation owns temporary graphics; design state stays independent.
+let studio = null;
 
 let designRuntime = null;
 let designGeometry = null;
@@ -929,7 +932,7 @@ function renderPanelSpec() {
 /* ============================== Khung cảnh ============================== */
 const wrap = document.getElementById("canvasWrap");
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.max(1, Math.min(window.devicePixelRatio, 2)));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 wrap.appendChild(renderer.domElement);
@@ -1053,13 +1056,14 @@ function makeTex(draw, rx, ry) {
   t.repeat.set(rx, ry);
   return t;
 }
-// Mái tôn: gợn sóng dọc, màu xanh lá
+// Tôn xanh ngọc, gờ nổi bắt sáng ở một cạnh.
 function tonTex(rx, ry) {
   return makeTex(g => {
-    g.fillStyle = "#3e8e49"; g.fillRect(0, 0, 128, 128);
+    g.fillStyle = "#48847a"; g.fillRect(0, 0, 128, 128);
     for (let x = 0; x < 128; x += 16) {
-      g.fillStyle = "#5cae67"; g.fillRect(x, 0, 6, 128);
-      g.fillStyle = "#2d6d37"; g.fillRect(x + 6, 0, 3, 128);
+      g.fillStyle = "#81aea0"; g.fillRect(x, 0, 2, 128);
+      g.fillStyle = "#609889"; g.fillRect(x + 2, 0, 3, 128);
+      g.fillStyle = "#255350"; g.fillRect(x + 5, 0, 2, 128);
     }
   }, rx, ry);
 }
@@ -1081,16 +1085,21 @@ const SHARED_MATS = new Set();
 function sharedMat(m) { m.userData.shared = true; SHARED_MATS.add(m); return m; }
 let wallMatShared = null;
 function wallMat() {
-  if (!wallMatShared) wallMatShared = sharedMat(new THREE.MeshLambertMaterial({ color: 0xf3f1ec }));
+  if (!wallMatShared) wallMatShared = sharedMat(new THREE.MeshLambertMaterial({ color: 0xffefda }));
   return wallMatShared;
 }
-// loại texture mái theo loại mái (tôn xanh lá / ngói đỏ terracotta)
+// Tôn xanh ngọc / ngói đỏ đất nung
 function roofKind(type) { return (type === "ton" || type === "hai_doc_bang") ? "ton" : "ngoi"; }
 const roofTexCache = {};
 const roofMatCache = {};
 function roofTexture(type) {
   const kind = roofKind(type);
-  if (!roofTexCache[kind]) roofTexCache[kind] = kind === "ton" ? tonTex(1, 1) : ngoiTex(1, 1);
+  if (!roofTexCache[kind]) {
+    const texture = kind === "ton" ? tonTex(1, 1) : ngoiTex(1, 1);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = Math.min(4, renderer.capabilities?.getMaxAnisotropy?.() || 1);
+    roofTexCache[kind] = texture;
+  }
   return roofTexCache[kind];
 }
 // texture chỉ tạo 1 lần; độ lặp thể hiện bằng UV của hình học (roofUV)
@@ -1375,6 +1384,7 @@ function triCap(p1, p2, apex) {
   geo.setAttribute("position", new THREE.Float32BufferAttribute([...p1, ...p2, ...apex], 3));
   geo.computeVertexNormals();
   const m = new THREE.Mesh(geo, wallMat());
+  m.userData.isGableCap = true;
   m.castShadow = true;
   return m;
 }
@@ -1403,10 +1413,10 @@ function buildCompass() {
   const g = c.getContext("2d");
   const C = 512, RING = 400;
   // dải trắng mảnh làm nền cho vòng, nổi trên nền cỏ
-  g.strokeStyle = "rgba(255,255,255,0.55)"; g.lineWidth = 46;
+  g.strokeStyle = "rgba(255,255,255,0.48)"; g.lineWidth = 28;
   g.beginPath(); g.arc(C, C, RING, 0, Math.PI * 2); g.stroke();
   // vòng chính mảnh
-  g.strokeStyle = "#3a4754"; g.lineWidth = 4;
+  g.strokeStyle = "#345756"; g.lineWidth = 3;
   g.beginPath(); g.arc(C, C, RING, 0, Math.PI * 2); g.stroke();
   // cung đỏ đánh dấu hướng Bắc (đỉnh canvas = -Z = Bắc)
   g.strokeStyle = "#d0342c"; g.lineWidth = 10;
@@ -1426,7 +1436,7 @@ function buildCompass() {
     g.stroke();
   }
   // chữ 4 hướng với viền trắng mảnh — đọc được trên mọi nền
-  g.font = "700 58px system-ui, sans-serif";
+  g.font = "700 36px system-ui, sans-serif";
   g.textAlign = "center"; g.textBaseline = "middle";
   g.lineWidth = 10; g.strokeStyle = "rgba(255,255,255,0.85)"; g.lineJoin = "round";
   const put = (txt, dx, dy, color) => {
@@ -1666,12 +1676,15 @@ function buildHouse() {
     houseGroup.add(m);
   }
   // bịt hông nhà cho mái 2 dốc
-  if (state.roofType === "ton" || state.roofType === "ngoi") {
+  if (!state.designModel.footprint && (state.roofType === "ton" || state.roofType === "ngoi")) {
     addGableCaps(houseGroup, { cx: 0, cz: 0, w: W, l: L, wallH: state.wallH, ridgeH: tanA * (W / 2), axis: "z", dx: W * (state.ridgePct / 100 - 0.5) });
   }
   // mái
   for (const s of parts.slopes) houseGroup.add(s.mesh);
-  for (const ex of parts.extras || []) houseGroup.add(ex);
+  for (const ex of parts.extras || []) {
+    if (state.roofType === "nhat") ex.userData.isHipEnd = true;
+    houseGroup.add(ex);
+  }
   slopes = parts.slopes; // gán sớm để tum/bồn nước/setback dùng slopeByKey trong lần build này
   tumMeshGroup = null;
   // Chưa thể dựng tum nếu không vừa; giữ kích thước yêu cầu và cảnh báo thay vì tự thu nhỏ.
@@ -1781,6 +1794,7 @@ function buildHouse() {
   rebuildStringGroups();
   renderSlopeOptions();
   syncTumControls();
+  studio?.rebuild();
 }
 
 /* ============================== Đường ghi kích thước ============================== */
@@ -1793,6 +1807,10 @@ function textSprite(text, color, opt = {}) {
   const lh = 54;
   const wMax = Math.max(...lines.map(t => g.measureText(t).width));
   c.width = Math.ceil(wMax) + 28; c.height = lines.length * lh + 20;
+  if (opt.badge) {
+    g.fillStyle = "rgba(255,253,246,.94)";
+    g.beginPath(); g.roundRect(0,0,c.width,c.height,15); g.fill();
+  }
   g.font = font;
   g.textAlign = "center"; g.textBaseline = "middle";
   // viền trắng mảnh để chữ đọc được trên mọi nền
@@ -1801,8 +1819,10 @@ function textSprite(text, color, opt = {}) {
   g.fillStyle = color;
   lines.forEach((t, i) => g.fillText(t, c.width / 2, 10 + lh * (i + 0.5)));
   const t2 = new THREE.CanvasTexture(c);
+  t2.colorSpace = THREE.SRGBColorSpace;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t2, transparent: true, depthWrite: false, depthTest: opt.overlay ? false : true }));
-  sp.scale.set(c.width / 200, c.height / 200, 1);
+  const density = opt.badge ? 147 : 200;
+  sp.scale.set(c.width / density, c.height / density, 1);
   if (opt.overlay) sp.renderOrder = 999;
   return sp;
 }
@@ -1816,7 +1836,7 @@ function dimLine(p1, p2, tickDir, color, label, opt = {}) {
       [p.clone().addScaledVector(tickDir, -0.18), p.clone().addScaledVector(tickDir, 0.18)]), mat));
   }
   if (label) {
-    const sp = textSprite(label, "#" + color.toString(16).padStart(6, "0"));
+    const sp = textSprite(label, "#234552", {badge:true});
     sp.position.copy(p1).add(p2).multiplyScalar(0.5).add(opt.labelOffset ?? new THREE.Vector3(0, 0.35, 0));
     grp.add(sp);
   }
@@ -1866,7 +1886,7 @@ function buildDimLines() {
     }
     // nhãn diện tích mái: ẩn với mái đã lắp pin — pin che nhãn, đọc không được
     if (!state.strings.some(st => st.slopeKey === s.key)) {
-      const sp = textSprite([s.label, `${s.uLen.toFixed(1)} × ${s.vLen.toFixed(1)} m`], "#1b2733", { overlay: true });
+      const sp = textSprite([s.label, `${s.uLen.toFixed(1)} × ${s.vLen.toFixed(1)} m`], "#1b2733", { overlay:true, badge:true });
       sp.userData.isDimLine = true; // ẩn trong bản vẽ mặt bằng 2D
       sp.position.copy(s.origin).addScaledVector(s.n, 0.12);
       houseGroup.add(sp);
@@ -3793,7 +3813,7 @@ function syncUIFromState() {
   syncElecControls();
   renderRackBOM();
   $("tuongBaoCheck").checked = !!state.showTuongBao;
-  $("angleRange").value = state.houseAngle; $("angleVal").textContent = state.houseAngle + "° · " + getDirLabel(state.houseAngle);
+  $("angleRange").value = state.houseAngle; $("angleVal").textContent = orientationText(state.houseAngle);
   updateDirBtnActive();
   $("hourRange").value = state.hour; $("hourVal").textContent = hourLabel(state.hour);
   $("countInput").value = state.newCount;
@@ -4321,6 +4341,7 @@ $("restorePanelsBtn").addEventListener("click", () => {
 let camTween = null;
 const prefersReducedMotion = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 function cameraPoseFor(view) {
+  if(studio)return studio.frame(view);
   const W = state.houseW, L = state.houseL, wallH = state.wallH;
   const maxDim = Math.max(W, L);
   const aspect = (wrap.clientWidth / (wrap.clientHeight || 1)) || 1;
@@ -4338,6 +4359,7 @@ function flyCameraTo(pose, dur = 900) {
 // user chạm vào canvas (kéo/zoom) là huỷ tween ngay — không giành camera với người dùng
 controls.addEventListener("start", () => { camTween = null; });
 function setCameraView(view) {
+  studio?.cameraSelected(view);
   flyCameraTo(cameraPoseFor(view));
 }
 $("camTopBtn").onclick = () => setCameraView("top");
@@ -4480,34 +4502,63 @@ const TOUR_STEPS = [
   { sel: "#saveBtn", title: "③ Xuất & chốt với khách", body: "Lưu ảnh 3D đóng dấu thông số, tải bản vẽ mặt bằng, xuất PDF báo giá sơ bộ hoặc chuyển thẳng sang Báo Giá VCC." },
 ];
 let tourIdx = 0;
-function tourTargetRect(sel) {
-  const el = document.querySelector(sel);
-  if (!el) return null;
-  return { el, rect: el.getBoundingClientRect() };
+let tourTarget = null;
+let tourFrame = 0;
+function tourPosition() {
+  const overlay = $("tourOverlay"), hl = $("tourHighlight"), card = $("tourCard");
+  if (!tourTarget || !overlay || !hl || !card) return;
+  const w = document.documentElement.clientWidth, h = window.innerHeight;
+  card.style.width = Math.min(290, Math.max(0, w - 20)) + "px";
+  card.style.maxHeight = Math.max(0, h - 20) + "px";
+  const r = tourTarget.getBoundingClientRect();
+  const panel = tourTarget.closest(".panel")?.getBoundingClientRect();
+  const left = Math.max(0, panel?.left ?? 0, r.left - 6);
+  const top = Math.max(0, panel?.top ?? 0, r.top - 6);
+  const right = Math.min(w, panel?.right ?? w, r.right + 6);
+  const bottom = Math.min(h, panel?.bottom ?? h, r.bottom + 6);
+  const visible = r.width > 0 && r.height > 0 && right > left && bottom > top;
+  hl.style.visibility = visible ? "visible" : "hidden";
+  overlay.style.background = visible ? "transparent" : "rgba(8,15,25,.5)";
+  hl.style.left = left + "px";
+  hl.style.top = top + "px";
+  hl.style.width = Math.max(0, right - left) + "px";
+  hl.style.height = Math.max(0, bottom - top) + "px";
+
+  // Measure the current step's content, then keep the whole card inside the viewport.
+  const cw = card.offsetWidth, ch = card.offsetHeight, gap = 14, margin = 10;
+  let x = r.left, y = r.bottom + gap;
+  if (y + ch > h - margin) {
+    if (r.top - gap - ch >= margin) y = r.top - gap - ch;
+    else if (r.left - gap - cw >= margin) { x = r.left - gap - cw; y = r.top; }
+    else if (r.right + gap + cw <= w - margin) { x = r.right + gap; y = r.top; }
+    else y = r.top - gap - ch;
+  }
+  card.style.left = Math.max(margin, Math.min(x, w - cw - margin)) + "px";
+  card.style.top = Math.max(margin, Math.min(y, h - ch - margin)) + "px";
+}
+function tourFollowTarget() {
+  tourPosition();
+  tourFrame = requestAnimationFrame(tourFollowTarget);
+}
+function tourRevealTarget() {
+  const panel = tourTarget?.closest(".panel");
+  if (!panel) return;
+  const r = tourTarget.getBoundingClientRect(), p = panel.getBoundingClientRect();
+  // Scroll only the controls. scrollIntoView can also move the whole page behind the dialog.
+  panel.scrollTo({ top: panel.scrollTop + r.top - p.top - panel.clientTop - (panel.clientHeight - r.height) / 2, behavior: "instant" });
 }
 function tourPlace(idx) {
   const step = TOUR_STEPS[idx];
-  const tgt = tourTargetRect(step.sel);
-  if (!tgt) { tourFinish(); return; }
-  tgt.el.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
-  setTimeout(() => {
-    const r = tgt.el.getBoundingClientRect();
-    const hl = $("tourHighlight"), card = $("tourCard");
-    if (!hl || !card) return;
-    hl.style.left = (r.left - 6) + "px";
-    hl.style.top = (r.top - 6) + "px";
-    hl.style.width = (r.width + 12) + "px";
-    hl.style.height = (r.height + 12) + "px";
-    // card đặt dưới target nếu còn chỗ, ngược lại đặt trên
-    const below = r.bottom + 14 + 170 < window.innerHeight;
-    const left = Math.min(Math.max(10, r.left), window.innerWidth - 300);
-    card.style.left = left + "px";
-    card.style.top = below ? (r.bottom + 14) + "px" : Math.max(10, r.top - 14 - card.offsetHeight) + "px";
-    $("tourStep").textContent = `BƯỚC ${idx + 1}/${TOUR_STEPS.length}`;
-    $("tourTitle").textContent = step.title;
-    $("tourBody").textContent = step.body;
-    $("tourNext").textContent = idx === TOUR_STEPS.length - 1 ? "Hoàn tất ✓" : "Tiếp ➜";
-  }, prefersReducedMotion() ? 60 : 340); // đợi scrollIntoView + panel sheet (mobile .28s)
+  tourTarget = document.querySelector(step.sel);
+  if (!tourTarget) { tourFinish(); return; }
+  $("tourStep").textContent = `BƯỚC ${idx + 1}/${TOUR_STEPS.length}`;
+  $("tourTitle").textContent = step.title;
+  $("tourBody").textContent = step.body;
+  $("tourNext").textContent = idx === TOUR_STEPS.length - 1 ? "Hoàn tất ✓" : "Tiếp ➜";
+  $("tourCard").scrollTop = 0;
+  // A long smooth scroll can outlast a fixed timeout, especially with the design workspace.
+  tourRevealTarget();
+  tourPosition();
 }
 let tourReturnFocus = null;
 function tourStart() {
@@ -4516,17 +4567,29 @@ function tourStart() {
   $("tourOverlay").style.display = "block";
   if (window.innerWidth <= 760) $("app").classList.add("panel-open"); // mobile: mở sheet trước
   tourPlace(0);
-  $("tourNext").focus();
+  cancelAnimationFrame(tourFrame);
+  if (tourTarget) {
+    tourFrame = requestAnimationFrame(tourFollowTarget);
+    $("tourNext").focus({ preventScroll: true });
+  }
 }
 function tourFinish() {
+  cancelAnimationFrame(tourFrame);
+  tourFrame = 0;
+  tourTarget = null;
   $("tourOverlay").style.display = "none";
   try { localStorage.setItem(TOUR_KEY, "1"); } catch (e) {}
-  if (tourReturnFocus && typeof tourReturnFocus.focus === "function") tourReturnFocus.focus();
+  if (tourReturnFocus && typeof tourReturnFocus.focus === "function") tourReturnFocus.focus({ preventScroll: true });
   tourReturnFocus = null;
 }
 if ($("tourOverlay")) {
   $("tourNext").onclick = () => { tourIdx++; tourIdx < TOUR_STEPS.length ? tourPlace(tourIdx) : tourFinish(); };
   $("tourSkip").onclick = tourFinish;
+  window.addEventListener("resize", () => {
+    if (!tourTarget) return;
+    if (window.innerWidth <= 760) $("app").classList.add("panel-open");
+    tourRevealTarget();
+  });
   // A11Y-2: Escape thoát + bẫy Tab trong dialog (không để Tab đi xuyên ra controls phía sau)
   $("tourOverlay").addEventListener("keydown", (e) => {
     if (e.key === "Escape") { e.preventDefault(); tourFinish(); return; }
@@ -4657,10 +4720,13 @@ $("rotRange").addEventListener("input", () => {
   notify(`Xoay ${deg}° không vừa ${slope.label}: cần ${(e.hv * 2).toFixed(2)} m chiều sâu, mái còn ${(slope.vLen - 2 * state.edgeMargin).toFixed(2)} m — giữ ${prev}°.`, "warn");
 });
 // hướng nhà & la bàn 4 hướng nhanh
+function orientationText(angle) {
+  return angle + "° · " + getDirLabel(angle).split(" (")[0];
+}
 function setHouseAngle(angle) {
   state.houseAngle = angle;
   $("angleRange").value = angle;
-  $("angleVal").textContent = angle + "° · " + getDirLabel(angle);
+  $("angleVal").textContent = orientationText(angle);
   houseGroup.rotation.y = THREE.MathUtils.degToRad(angle);
   if (state.mount === "khungsat" && slopes.some(isFlatSlope)) rebuildStringGroups();
   // v1.28 tồn dư 1: revalidateStrings() có thể lật str.dir (F02) nhưng handler này
@@ -4682,7 +4748,7 @@ document.querySelectorAll("#dirPresetsRow .dir-btn").forEach(btn => {
 
 $("angleRange").addEventListener("input", () => {
   state.houseAngle = parseInt($("angleRange").value, 10);
-  $("angleVal").textContent = state.houseAngle + "° · " + getDirLabel(state.houseAngle);
+  $("angleVal").textContent = orientationText(state.houseAngle);
   houseGroup.rotation.y = THREE.MathUtils.degToRad(state.houseAngle);
   if (state.mount === "khungsat" && slopes.some(isFlatSlope)) rebuildStringGroups();
   // v1.28 tồn dư 1: như setHouseAngle — lật hướng phải đồng bộ nhãn ngay khi kéo slider.
@@ -4700,6 +4766,7 @@ $("overlayToggleBtn").onclick = () => {
   const ov = $("houseDirOverlay");
   ov.classList.toggle("collapsed");
   $("overlayToggleBtn").textContent = ov.classList.contains("collapsed") ? "▸" : "▾";
+  $("overlayToggleBtn").setAttribute("aria-expanded",String(!ov.classList.contains("collapsed")));
 };
 
 // Vị trí mặt trời theo giờ (cùng công thức updateSun); đông chí: mặt trời thấp hơn ~20° so với ngày thường
@@ -5153,6 +5220,10 @@ function drawWatermark(canvas, ctx, customLabel) {
   }
   ctx.restore();
 }
+function renderDesignCapture(viewCamera) {
+  if (studio) studio.renderTechnical(viewCamera);
+  else renderer.render(scene, viewCamera);
+}
 function renderSnapshotCanvas(customLabel) {
   const hidden = [];
   if (ridgeHandle && ridgeHandle.visible) { ridgeHandle.visible = false; hidden.push(ridgeHandle); }
@@ -5167,7 +5238,7 @@ function renderSnapshotCanvas(customLabel) {
   // cung đường nắng + khung hover cũng là nét tham chiếu — không vào ảnh khách
   if (sunPathGroup && sunPathGroup.visible) { sunPathGroup.visible = false; hidden.push(sunPathGroup); }
   if (hoverBox.visible) { hoverBox.visible = false; hidden.push(hoverBox); }
-  renderer.render(scene, camera);
+  renderDesignCapture(camera);
   const out = document.createElement("canvas");
   out.width = renderer.domElement.width; out.height = renderer.domElement.height;
   const ctx = out.getContext("2d");
@@ -5244,7 +5315,7 @@ function captureSnapshotForView(viewType, customTitle, options={}) {
   // Nếu viewType === 'current', giữ nguyên góc nhìn người dùng đang thao tác
   controls.update();
 
-  renderer.render(scene, camera);
+  renderDesignCapture(camera);
   const out = document.createElement("canvas");
   out.width = renderer.domElement.width;
   out.height = renderer.domElement.height;
@@ -5321,7 +5392,7 @@ function renderPlanCanvas() {
     cam.top = halfX0 * out.height / out.width; cam.bottom = -halfX0 * out.height / out.width;
   }
   cam.updateProjectionMatrix();
-  renderer.render(scene, cam);
+  renderDesignCapture(cam);
 
   const ctx = out.getContext("2d");
   ctx.fillStyle = "#f7fafc";
@@ -6070,7 +6141,7 @@ function renderSurvey(){
   if(!surveyReady)return;
   const active=!!state.survey,v=state.survey;
   $("surveyBody").hidden=!active;$("surveyStart").hidden=active;$("app").classList.toggle("survey-active",active);
-  if(active&&innerWidth<=760&&!$("houseDirOverlay").classList.contains("collapsed")){$("houseDirOverlay").classList.add("collapsed");$("overlayToggleBtn").textContent="▸";}
+  if(active&&innerWidth<=760&&!$("houseDirOverlay").classList.contains("collapsed"))$("overlayToggleBtn").click();
   if($("onboardingGuide"))$("onboardingGuide").hidden=active;
   if(!active){surveyFaceSignature="";$("surveyStorage").textContent="";return;}
   document.querySelectorAll("[data-survey-path]").forEach(el=>{if(document.activeElement!==el)el.value=surveyPath(v,el.dataset.surveyPath)??"";});
@@ -6503,6 +6574,7 @@ renderer.setAnimationLoop(() => {
       for (const g of roofDimGroups) g.visible = want;
     }
   }
+  studio?.tick();
   energyExperience?.tick(performance.now());
   renderer.render(scene, camera);
   // frame đầu tiên render xong → gỡ màn che "Đang dựng mô hình 3D"
@@ -6539,6 +6611,10 @@ window.__solar = {
 };
 if(!kitReadOnly)designRuntime=createDesignRuntime(window.__solar);
 window.__solar.design=designRuntime;
+if(!kitReadOnly)studio=mountDesignStudio(window.__solar,{
+  ground, sunMesh, resize, compass:()=>compassMesh, dimensionVisible:()=>dimShown,
+  apex:()=>houseApex?.y, cancelTween:()=>{camTween=null;}
+});
 // Load the optional presentation after the designer has initialized. A missing
 // presentation module must not prevent the existing design workflow from booting.
 if (!kitReadOnly) import('./energy-experience.js').then(async ({createEnergyExperience}) => {
@@ -6555,7 +6631,7 @@ if (!kitReadOnly) import('./energy-experience.js').then(async ({createEnergyExpe
   }
   // Finish any queued roof-material rebuild before presentation captures meshes.
   await prepareRoofLibraryMaterials(getPanelSpec());
-  energyExperience = createEnergyExperience(window.__solar, {sun, sunMesh, resize,
+  energyExperience = createEnergyExperience(window.__solar, {sun, sunMesh, resize, onClose:()=>studio?.rebuild(),
     async applyPanelSpecification(spec){await prepareRoofLibraryMaterials(spec);return applyPanelSpec(spec);}});
   window.__solar.energy = energyExperience;
   if(presentationParams.get('present')==='energy')energyExperience.open();
