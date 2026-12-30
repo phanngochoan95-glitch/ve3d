@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "sourceProject": "Nắng Kể Chuyện",
+  "asset": "solax-ld160",
+  "files": [
+    {
+      "path": "models/solax-ld160/solax-ld160.glb",
+      "bytes": 2392556,
+      "sha256": "a156282690f26f33a4e2a53125c7270501deab634b5da7701ded9ffda53820b1"
+    },
+    {
+      "path": "models/solax-ld160/preview.png",
+      "bytes": 56152,
+      "sha256": "202471f434a5becc4c61fdf3564dd6e31eda0946fd375a754408895bbe15dbca"
+    },
+    {
+      "path": "models/solax-ld160/front.png",
+      "bytes": 44815,
+      "sha256": "ba95e3b437860105138523ddef863a4aa205a6797d0b2835c6ad32b327bd277b"
+    },
+    {
+      "path": "models/solax-ld160/back.png",
+      "bytes": 31660,
+      "sha256": "2060a0a56f12367c415904aa1e3a080894012144e87220347cbfcb9ff171c163"
+    },
+    {
+      "path": "models/solax-ld160/bottom.png",
+      "bytes": 65053,
+      "sha256": "cfadcddc88b78eb58c75cec93549f74fd008770ef3a009d3be1e66f1263fea48"
+    },
+    {
+      "path": "models/solax-ld160/top.png",
+      "bytes": 69443,
+      "sha256": "d3802cbb929425b8e3894c5a06a69bb022ad3b5b569c33c6fa959b28612f0ccf"
+    },
+    {
+      "path": "models/solax-ld160/metadata.json",
+      "bytes": 5923,
+      "sha256": "28e70f7c6d056da416251387b7957d90a653c035122ebdbcea00a2a7d2096ab3"
+    },
+    {
+      "path": "models/solax-ld160/NOTE.md",
+      "bytes": 4371,
+      "sha256": "215eca4625d317f43cee6919567a3f320d8483677ce22e7b1cd5beae1c422222"
+    }
+  ]
+}

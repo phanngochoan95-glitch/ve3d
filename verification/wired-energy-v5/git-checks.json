@@ -1,0 +1,11 @@
+{
+  "recordedAt": "2026-12-30T10:48:11.2046050Z",
+  "phase": "Resolved merge, before merge commit",
+  "branch": "feat/wired-energy-experience",
+  "presentationParent": "2b885b7012026176fac77da7d6d67fc2f91b861e",
+  "mainParent": "022433c5799fe35801b9c9658dab29a0a5840ca2",
+  "unresolvedFiles": 0,
+  "unstagedFiles": 0,
+  "cachedWhitespaceCheckPassed": true,
+  "runtimeConflictMarkers": 0
+}

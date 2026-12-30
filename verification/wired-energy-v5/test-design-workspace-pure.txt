@@ -1,0 +1,11 @@
+PASS site dimensions produce centered rectangle with exact area and perimeter
+PASS L template preserves the reflex interior angle and its area
+PASS reversing winding does not turn a reflex angle into a small angle
+PASS all four starter templates are valid at non-integer dimensions
+PASS edited concave vertex keeps the true interior angle
+PASS self-intersection is rejected even when signed area is nonzero
+PASS touching a non-neighboring edge is rejected
+PASS duplicate edge and non-finite coordinate are rejected
+PASS impossible dimensions and unknown templates do not become geometry
+PASS invalid live numeric draft does not show a misleading polygon area
+10/10 design workspace pure checks passed

@@ -1,0 +1,841 @@
+{
+  "createdAt": "2026-12-30T10:44:50.084Z",
+  "base": "http://127.0.0.1:8148/",
+  "scope": "HTTP response, MIME for code/styles/GLB and SHA-256 versus working source; no browser or rendering",
+  "passed": true,
+  "checked": 104,
+  "results": [
+    {
+      "file": "assets/interior/CREDITS.txt",
+      "bytes": 23181,
+      "sha256": "09dcde4ec971b9a0a3c634d3ffc6c0406eeb7d036b97a16eac599023a683f0ad",
+      "httpStatus": 200,
+      "contentType": "application/octet-stream",
+      "passed": true
+    },
+    {
+      "file": "assets/interior/LICENSE.txt",
+      "bytes": 614,
+      "sha256": "bc0de1a0742cb490f9ed4bae0bd284286ebb27e23149b9917c7d8c0d590b8b29",
+      "httpStatus": 200,
+      "contentType": "application/octet-stream",
+      "passed": true
+    },
+    {
+      "file": "assets/interior/PROVENANCE.md",
+      "bytes": 683,
+      "sha256": "ff511624ca536011a11ec62c538b07048b5c6a6da96c5e11a50c81b6490a8011",
+      "httpStatus": 200,
+      "contentType": "application/octet-stream",
+      "passed": true
+    },
+    {
+      "file": "assets/interior/ceilingFan.glb",
+      "bytes": 15284,
+      "sha256": "5fdf7b3c4328875462c9887c6b1f2fad08126ea42e758cf86534639b9ea72044",
+      "httpStatus": 200,
+      "contentType": "application/octet-stream",
+      "passed": true
+    },
+    {
+      "file": "assets/interior/kitchenCabinet.glb",
+      "bytes": 10444,
+      "sha256": "7238c57778935ae25db5e57e9f7af3ba7068c71b005ff7cfbff3b6f3b1a13200",
+      "httpStatus": 200,
+      "contentType": "application/octet-stream",
+      "passed": true
+    },
+    {
+      "file": "assets/interior/kitchenFridgeLarge.glb",
+      "bytes": 30632,
+      "sha256": "5851cc59c7e12f6f34a01a2ea93d5b9540be4078c1b703f517239fcede98fb32",
+      "httpStatus": 200,
+      "contentType": "application/octet-stream",
+      "passed": true
+    },
+    {
+      "file": "assets/interior/lampRoundFloor.glb",
+      "bytes": 6600,
+      "sha256": "50fe1b5b588edf15bfa9cc880f71a02a4fda6036350b24733d0ef4de5cc5e908",
+      "httpStatus": 200,
+      "contentType": "application/octet-stream",
+      "passed": true
+    },
+    {
+      "file": "assets/interior/loungeSofa.glb",
+      "bytes": 9644,
+      "sha256": "1886b811c0d3ad0d8525a4fd43adf4112c497c8e0ed906f06877ca3517f4c7dd",
+      "httpStatus": 200,
+      "contentType": "application/octet-stream",
+      "passed": true
+    },
+    {
+      "file": "assets/interior/tableCoffee.glb",
+      "bytes": 8256,
+      "sha256": "e38bea760fbd514efbb75528d09b4752c91af44677bbb97e6d4386c263525179",
+      "httpStatus": 200,
+      "contentType": "application/octet-stream",
+      "passed": true
+    },
+    {
+      "file": "assets/interior/televisionModern.glb",
+      "bytes": 6368,
+      "sha256": "d89519ad0a5f28b5b0dccb0d83209dccf610cda959578238dd21bbf9e219cfc6",
+      "httpStatus": 200,
+      "contentType": "application/octet-stream",
+      "passed": true
+    },
+    {
+      "file": "assets/interior/washer.glb",
+      "bytes": 48104,
+      "sha256": "0c9704df1817d2699b72305b96cde097c9558bacabaef2fd5ab1ff4c03b81abf",
+      "httpStatus": 200,
+      "contentType": "application/octet-stream",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/README.md",
+      "bytes": 4369,
+      "sha256": "6a33f28bf135de4ab3d535baaf33cd0558b797334b1b1b3c72d0b7b2e292bb47",
+      "httpStatus": 200,
+      "contentType": "application/octet-stream",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/ld160-manifest.json",
+      "bytes": 1425,
+      "sha256": "5341cc0e3a04df78f6eb77ddbe7f63b522b310474d637c172ec95bda33375420",
+      "httpStatus": 200,
+      "contentType": "application/json",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/manifest.json",
+      "bytes": 6097,
+      "sha256": "8cf65392274f62edda5c3ccb0324724457a996eea5f8a94b3e3c0e7b30218ec5",
+      "httpStatus": 200,
+      "contentType": "application/json",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/longi-620/NOTE.md",
+      "bytes": 2998,
+      "sha256": "6b4d20b0e72df2e133cb8de7e8a2b0a95e4d75929273841fcbfdc34a7cc54fd8",
+      "httpStatus": 200,
+      "contentType": "application/octet-stream",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/longi-620/back.png",
+      "bytes": 284429,
+      "sha256": "3c761d4cb40f1e16c0292db7c4a76b423f78deb473a84b3b9509e012ea11d4cf",
+      "httpStatus": 200,
+      "contentType": "image/png",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/longi-620/bottom.png",
+      "bytes": 269749,
+      "sha256": "9218274ba36f8e2329bec80036e46a456c8811b8ddd4352bd0cdc259c7068a28",
+      "httpStatus": 200,
+      "contentType": "image/png",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/longi-620/front.png",
+      "bytes": 219897,
+      "sha256": "79aa2e9c142d504cee6548558b25f82a13ba9ca692d26b17ce5b2b4bb9e02c32",
+      "httpStatus": 200,
+      "contentType": "image/png",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/longi-620/longi-620.glb",
+      "bytes": 985016,
+      "sha256": "304f776b3ac60365156f5aee6a14f5226e746776fa7b092bf61906abb1b9b5b0",
+      "httpStatus": 200,
+      "contentType": "application/octet-stream",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/longi-620/metadata.json",
+      "bytes": 4412,
+      "sha256": "32d3bd39c10f520d1910ff1178c2b15a36a3cafdc995e4028a7c1615317ebd2f",
+      "httpStatus": 200,
+      "contentType": "application/json",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/longi-620/preview.png",
+      "bytes": 262299,
+      "sha256": "9d52b6eab111a2bb0f8d0b4ad09eff408e9b3011889fdcf27040b6ab094cac8d",
+      "httpStatus": 200,
+      "contentType": "image/png",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/longi-650/NOTE.md",
+      "bytes": 3633,
+      "sha256": "4d98d3a118737792fe877e56964014c7b98528754b47224daba187111f922e59",
+      "httpStatus": 200,
+      "contentType": "application/octet-stream",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/longi-650/back.png",
+      "bytes": 280052,
+      "sha256": "73db4f738ff5b78fce761231de7a2407501f79016239ad4eac355ecafbd35a85",
+      "httpStatus": 200,
+      "contentType": "image/png",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/longi-650/bottom.png",
+      "bytes": 107938,
+      "sha256": "7e73b9aa5f9cd2fca3979cceb70bf120f380812dcaf6d55946c15445af7947ab",
+      "httpStatus": 200,
+      "contentType": "image/png",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/longi-650/front.png",
+      "bytes": 55424,
+      "sha256": "adff5afbed3e2239391c8e67efb22da73012af7e363ebbd990a1f6c72d2b0643",
+      "httpStatus": 200,
+      "contentType": "image/png",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/longi-650/longi-650.glb",
+      "bytes": 798960,
+      "sha256": "5acb767bd8cd51b48e5430e8f9009a394a7ceb0f301e5e5b5d75f2f4499df1f4",
+      "httpStatus": 200,
+      "contentType": "application/octet-stream",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/longi-650/metadata.json",
+      "bytes": 5409,
+      "sha256": "9b73f1570d1f1e7de82021988134f4110b45f6e7ec81515c087d54cddae47bfd",
+      "httpStatus": 200,
+      "contentType": "application/json",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/longi-650/preview.png",
+      "bytes": 69468,
+      "sha256": "9c5b0fedf5474910d2f6c306fc6b2dfcd949310c6a26246f3358366295860b55",
+      "httpStatus": 200,
+      "contentType": "image/png",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/sigen-neo-base/NOTE.md",
+      "bytes": 1137,
+      "sha256": "6a53aedb2af941460c72faf2ac65af03cd50f36c2ee5c52852faf059fc7cd6c0",
+      "httpStatus": 200,
+      "contentType": "application/octet-stream",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/sigen-neo-base/metadata.json",
+      "bytes": 3206,
+      "sha256": "6408062b8e2ff0b0d9b5b81aa285545438fcf9e3005071ff8541d450e4bc4aff",
+      "httpStatus": 200,
+      "contentType": "application/json",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/sigen-neo-base/preview.png",
+      "bytes": 14070,
+      "sha256": "a9e671706879c7054371bbd4515a72919506d28d1c59bf4cb7ef6da0c4467d11",
+      "httpStatus": 200,
+      "contentType": "image/png",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/sigen-neo-base/sigen-neo-base.glb",
+      "bytes": 122644,
+      "sha256": "23b16564bcbab750a9b1c4e954250fdebc35f32b047e850b7ad266723d5f3d15",
+      "httpStatus": 200,
+      "contentType": "application/octet-stream",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/sigen-neo-bat/NOTE.md",
+      "bytes": 1155,
+      "sha256": "91f65a93a7c12b9824695351ee0c51553d482eb698224e7762e0835dbd42bd61",
+      "httpStatus": 200,
+      "contentType": "application/octet-stream",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/sigen-neo-bat/metadata.json",
+      "bytes": 3241,
+      "sha256": "1f60d7edf07927c427ad334ea1daf9fc7f4fb9f43c608be6aee8deda4d8975ce",
+      "httpStatus": 200,
+      "contentType": "application/json",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/sigen-neo-bat/preview.png",
+      "bytes": 13656,
+      "sha256": "839f564461fca5a9ff7b2c03ff385484257174a2547d6a38240d1f0a575d0ab9",
+      "httpStatus": 200,
+      "contentType": "image/png",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/sigen-neo-bat/sigen-neo-bat.glb",
+      "bytes": 1915340,
+      "sha256": "f2c76f6e4278db940fb09909a28414c0b9f7270df2f92405e014c46a6523315e",
+      "httpStatus": 200,
+      "contentType": "application/octet-stream",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/sigen-neo-ec/NOTE.md",
+      "bytes": 1152,
+      "sha256": "cc5909ef4662fb30520fa59b8a5dfac6815c18de8d5806b26cfdd2365b5b1fb1",
+      "httpStatus": 200,
+      "contentType": "application/octet-stream",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/sigen-neo-ec/metadata.json",
+      "bytes": 3233,
+      "sha256": "c2416487f8971c00f56f29fb865802e0e3d8e96e3307ee601cd261e28abd785b",
+      "httpStatus": 200,
+      "contentType": "application/json",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/sigen-neo-ec/preview.png",
+      "bytes": 18214,
+      "sha256": "486e6960e35e156b1950fa2ce5db460feb26381aa82fb194cd895ae3c226dfa6",
+      "httpStatus": 200,
+      "contentType": "image/png",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/sigen-neo-ec/sigen-neo-ec.glb",
+      "bytes": 4385676,
+      "sha256": "13aa35a763d6b73f54ff14f020550607dd3712631e45375c1dc9cc12b210b5cc",
+      "httpStatus": 200,
+      "contentType": "application/octet-stream",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/sigenstor-neo/NOTE.md",
+      "bytes": 3679,
+      "sha256": "55851f8b0772ff3868ce80c57de78490e824f964218b54538a9802d52435841a",
+      "httpStatus": 200,
+      "contentType": "application/octet-stream",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/sigenstor-neo/back.png",
+      "bytes": 123374,
+      "sha256": "9f73b05c347f570aaaf390e98b2619d1c93abf5af6446b3f7263e7675f904cdf",
+      "httpStatus": 200,
+      "contentType": "image/png",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/sigenstor-neo/bottom.png",
+      "bytes": 59024,
+      "sha256": "7c9e5748ff1038235104a63650ccdc037a0f2a5266c9f9dbe6db246a34e8f27f",
+      "httpStatus": 200,
+      "contentType": "image/png",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/sigenstor-neo/front.png",
+      "bytes": 29179,
+      "sha256": "446f9cf00a4870e668994f9054771b4d45d2d6a045c0c82ab02be0b1aa8f0a4e",
+      "httpStatus": 200,
+      "contentType": "image/png",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/sigenstor-neo/metadata.json",
+      "bytes": 5607,
+      "sha256": "9301f98da791ce0e7a3fb051779fc0131f0e246efe72391d6eb9a98e31b45c81",
+      "httpStatus": 200,
+      "contentType": "application/json",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/sigenstor-neo/preview.png",
+      "bytes": 54016,
+      "sha256": "da3f1230adefc9437c74d881cf5b07243df77159c74fb48e4b58602c2710e8a2",
+      "httpStatus": 200,
+      "contentType": "image/png",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/sigenstor-neo/sigenstor-neo.glb",
+      "bytes": 6430992,
+      "sha256": "8deff52769e813acdb5295ae89af2e5f0526f6bb0a5f01d4e76be4a59c3a6208",
+      "httpStatus": 200,
+      "contentType": "application/octet-stream",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/solax-ld160/NOTE.md",
+      "bytes": 4371,
+      "sha256": "215eca4625d317f43cee6919567a3f320d8483677ce22e7b1cd5beae1c422222",
+      "httpStatus": 200,
+      "contentType": "application/octet-stream",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/solax-ld160/back.png",
+      "bytes": 31660,
+      "sha256": "2060a0a56f12367c415904aa1e3a080894012144e87220347cbfcb9ff171c163",
+      "httpStatus": 200,
+      "contentType": "image/png",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/solax-ld160/bottom.png",
+      "bytes": 65053,
+      "sha256": "cfadcddc88b78eb58c75cec93549f74fd008770ef3a009d3be1e66f1263fea48",
+      "httpStatus": 200,
+      "contentType": "image/png",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/solax-ld160/front.png",
+      "bytes": 44815,
+      "sha256": "ba95e3b437860105138523ddef863a4aa205a6797d0b2835c6ad32b327bd277b",
+      "httpStatus": 200,
+      "contentType": "image/png",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/solax-ld160/metadata.json",
+      "bytes": 5923,
+      "sha256": "28e70f7c6d056da416251387b7957d90a653c035122ebdbcea00a2a7d2096ab3",
+      "httpStatus": 200,
+      "contentType": "application/json",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/solax-ld160/preview.png",
+      "bytes": 56152,
+      "sha256": "202471f434a5becc4c61fdf3564dd6e31eda0946fd375a754408895bbe15dbca",
+      "httpStatus": 200,
+      "contentType": "image/png",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/solax-ld160/solax-ld160.glb",
+      "bytes": 2392556,
+      "sha256": "a156282690f26f33a4e2a53125c7270501deab634b5da7701ded9ffda53820b1",
+      "httpStatus": 200,
+      "contentType": "application/octet-stream",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/solax-ld160/top.png",
+      "bytes": 69443,
+      "sha256": "d3802cbb929425b8e3894c5a06a69bb022ad3b5b569c33c6fa959b28612f0ccf",
+      "httpStatus": 200,
+      "contentType": "image/png",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/solax-x1-hyb-lv/NOTE.md",
+      "bytes": 2554,
+      "sha256": "74c0d0d9febf454ad2efbf28dd8940a40a6b7f20ebdf9af8bacb6c9fe8e49030",
+      "httpStatus": 200,
+      "contentType": "application/octet-stream",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/solax-x1-hyb-lv/back.png",
+      "bytes": 139049,
+      "sha256": "f3bc70726eb35e58582c6c7b16e89c5e8c7897db6dbff0b317dbc5d1558351e2",
+      "httpStatus": 200,
+      "contentType": "image/png",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/solax-x1-hyb-lv/bottom.png",
+      "bytes": 91127,
+      "sha256": "c034454a79e1ce26f7e7b67f1cae42d37457ecb7a45f4520e4293ad5201d0067",
+      "httpStatus": 200,
+      "contentType": "image/png",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/solax-x1-hyb-lv/front.png",
+      "bytes": 50282,
+      "sha256": "cd1bda6e58909ebe8099aba321be44b88a8627d65f1fe22abc4d529b891062a9",
+      "httpStatus": 200,
+      "contentType": "image/png",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/solax-x1-hyb-lv/metadata.json",
+      "bytes": 3884,
+      "sha256": "54dcdbb5738803ad026df20b8294c45576a27fbff8a3ecb90aea6e83cdbf7793",
+      "httpStatus": 200,
+      "contentType": "application/json",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/solax-x1-hyb-lv/preview.png",
+      "bytes": 55426,
+      "sha256": "a204813e668b3c0c6a3c49231b0e15642916c4ec51145e30c53a3a848f05362c",
+      "httpStatus": 200,
+      "contentType": "image/png",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/solax-x1-hyb-lv/solax-x1-hyb-lv.glb",
+      "bytes": 5176588,
+      "sha256": "abb9589edfefe5f0f0ac691be38d1b5f2f09cd21b6b792806e58e1daa4831ffd",
+      "httpStatus": 200,
+      "contentType": "application/octet-stream",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/solax-x3-neo-lv/NOTE.md",
+      "bytes": 2887,
+      "sha256": "81addf9a9cf0924bc1765c2e1379691f341121cd2fc51b69e41ba54bc89fd74d",
+      "httpStatus": 200,
+      "contentType": "application/octet-stream",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/solax-x3-neo-lv/back.png",
+      "bytes": 125347,
+      "sha256": "27886ee71b2b9cb648ff8345f1cbc62bc2e071b8534a4d3d0aeb627cb091dd9b",
+      "httpStatus": 200,
+      "contentType": "image/png",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/solax-x3-neo-lv/bottom.png",
+      "bytes": 104722,
+      "sha256": "053919dacba2d22c5b8c6473e85bf2aeaece4603ac2b7b61a39c9d649d70c51f",
+      "httpStatus": 200,
+      "contentType": "image/png",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/solax-x3-neo-lv/front.png",
+      "bytes": 72478,
+      "sha256": "3c7531ea82322e8ac30aa97b147630458d0bccc586df8ac91d5e82c681ce5401",
+      "httpStatus": 200,
+      "contentType": "image/png",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/solax-x3-neo-lv/metadata.json",
+      "bytes": 4281,
+      "sha256": "9da9d36fffcd72e5609a480e0dba5bb23ea454daca681673bee7eb0f47f35345",
+      "httpStatus": 200,
+      "contentType": "application/json",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/solax-x3-neo-lv/preview.png",
+      "bytes": 82573,
+      "sha256": "f1eeb72aab0f6af823c4af6ad55d1a79e72073cea83324bf557c72309a1296d3",
+      "httpStatus": 200,
+      "contentType": "image/png",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/models/solax-x3-neo-lv/solax-x3-neo-lv.glb",
+      "bytes": 4207032,
+      "sha256": "1a69017c4721daeeda99defba69ceb98765d67a13fa293ebe4b074e425c3c7fd",
+      "httpStatus": 200,
+      "contentType": "application/octet-stream",
+      "passed": true
+    },
+    {
+      "file": "assets/nang-ke-chuyen/sigen-components-manifest.json",
+      "bytes": 913,
+      "sha256": "efc9a1fa3b88826d30093f2bb1638e9d85a1946c3f3b640cf71ed3764200b8f2",
+      "httpStatus": 200,
+      "contentType": "application/json",
+      "passed": true
+    },
+    {
+      "file": "design-cloud.js",
+      "bytes": 2020,
+      "sha256": "30594706ffead5cff8ed0242a1041d5dd98e41dc95e1d45e8d0664ff28b18c56",
+      "httpStatus": 200,
+      "contentType": "text/javascript",
+      "passed": true
+    },
+    {
+      "file": "design-delivery-ui.js",
+      "bytes": 25087,
+      "sha256": "1d93770f259a315dc1bb7ba5766a0f5cf84ec63f97bbe17d08666d454f50c5d2",
+      "httpStatus": 200,
+      "contentType": "text/javascript",
+      "passed": true
+    },
+    {
+      "file": "design-delivery.js",
+      "bytes": 22171,
+      "sha256": "775ad20ffd5b2011d5ec6784334e7f22be8fa5bd61e89ef438a46fde186a08a5",
+      "httpStatus": 200,
+      "contentType": "text/javascript",
+      "passed": true
+    },
+    {
+      "file": "design-drawings.js",
+      "bytes": 13586,
+      "sha256": "f3e1f2467a4f1925ffa34ad88f4e760f935ab22b887b33dbc858ce3ee0c9e8f4",
+      "httpStatus": 200,
+      "contentType": "text/javascript",
+      "passed": true
+    },
+    {
+      "file": "design-equipment-catalog.js",
+      "bytes": 21612,
+      "sha256": "43100785c762a6f48a4fe4839e9b942b2a932daae596112954859bf43ec7f8ec",
+      "httpStatus": 200,
+      "contentType": "text/javascript",
+      "passed": true
+    },
+    {
+      "file": "design-equipment-library-ui.js",
+      "bytes": 4712,
+      "sha256": "14c27833335389e6dfab438644a4197f64988ffdcfc527e2ed70164de9aea8d5",
+      "httpStatus": 200,
+      "contentType": "text/javascript",
+      "passed": true
+    },
+    {
+      "file": "design-equipment-library.js",
+      "bytes": 3777,
+      "sha256": "9de3e84bc2c375ba51a9b77edfc943e9614ea12f82003755c7ece687a1eaada1",
+      "httpStatus": 200,
+      "contentType": "text/javascript",
+      "passed": true
+    },
+    {
+      "file": "design-equipment-view.js",
+      "bytes": 3871,
+      "sha256": "995889190b502b5e4bbf03cb967f2f2568d35f42e9e9c62413c95100ce3b4ac6",
+      "httpStatus": 200,
+      "contentType": "text/javascript",
+      "passed": true
+    },
+    {
+      "file": "design-ld160-catalog.js",
+      "bytes": 5719,
+      "sha256": "0523cf04804cd8c0ad180a2fb684514c19dbcbab71e0b6565b2b2f5d59581432",
+      "httpStatus": 200,
+      "contentType": "text/javascript",
+      "passed": true
+    },
+    {
+      "file": "design-model-assets.js",
+      "bytes": 6252,
+      "sha256": "b4ee8912f9c22b558ca5b15afee43f94869ad1257a277db6de4f38d23de3cb68",
+      "httpStatus": 200,
+      "contentType": "text/javascript",
+      "passed": true
+    },
+    {
+      "file": "design-model.js",
+      "bytes": 31761,
+      "sha256": "30179cbd7b100c02450a0c846ff7ea854fd070b1eb372a0a9c6d4b7c8c5b3ff9",
+      "httpStatus": 200,
+      "contentType": "text/javascript",
+      "passed": true
+    },
+    {
+      "file": "design-placement.js",
+      "bytes": 9886,
+      "sha256": "c6da11f9e65213ebadfdf94298a07ebd66a81e6696ca4a750b122995c2700e21",
+      "httpStatus": 200,
+      "contentType": "text/javascript",
+      "passed": true
+    },
+    {
+      "file": "design-projects.js",
+      "bytes": 16330,
+      "sha256": "1e8648c8837529d091c029eb27a6ea36427386cc2692df7a2cf632e274f50ccb",
+      "httpStatus": 200,
+      "contentType": "text/javascript",
+      "passed": true
+    },
+    {
+      "file": "design-runtime.js",
+      "bytes": 41707,
+      "sha256": "bc40cd3ec8c4b50ef97497a95091ec6e4f2af28095818cfa80cf3d5f91de332e",
+      "httpStatus": 200,
+      "contentType": "text/javascript",
+      "passed": true
+    },
+    {
+      "file": "design-sigen-catalog.js",
+      "bytes": 10601,
+      "sha256": "d2f0a741f8542f22151980e509f7878eae7f28f2b65748c976cd972c20e98f72",
+      "httpStatus": 200,
+      "contentType": "text/javascript",
+      "passed": true
+    },
+    {
+      "file": "design-transfer.js",
+      "bytes": 5278,
+      "sha256": "1bcde7a84f1b442332ae1de779856d42cb6bd4dc2624463c682e8b0a7c20a516",
+      "httpStatus": 200,
+      "contentType": "text/javascript",
+      "passed": true
+    },
+    {
+      "file": "design-workspace.css",
+      "bytes": 10548,
+      "sha256": "1da8f97a69f2a95186bf46bc881d93e5c4ee15c224f71b8344f5a5c45a92c97a",
+      "httpStatus": 200,
+      "contentType": "text/css",
+      "passed": true
+    },
+    {
+      "file": "design-workspace.js",
+      "bytes": 52426,
+      "sha256": "96dcafd8ab98ded16505af78bf800d12971f4a354ccd66d88a44c7118f442d68",
+      "httpStatus": 200,
+      "contentType": "text/javascript",
+      "passed": true
+    },
+    {
+      "file": "energy-equipment.js",
+      "bytes": 8924,
+      "sha256": "807ab8efdf418a3dffad99b9557c4c58e39e941c6367af782c904baa22d6c3b8",
+      "httpStatus": 200,
+      "contentType": "text/javascript",
+      "passed": true
+    },
+    {
+      "file": "energy-experience.css",
+      "bytes": 24132,
+      "sha256": "f8e6ed47fd0be8187c1c449472eb1be0d750df674b1e04c29fe786b0c9c4af81",
+      "httpStatus": 200,
+      "contentType": "text/css",
+      "passed": true
+    },
+    {
+      "file": "energy-experience.js",
+      "bytes": 45481,
+      "sha256": "9e7cc2e5c1d30b2327b2900cd5e79523dd3daef0608a4741a470d9b82db176d5",
+      "httpStatus": 200,
+      "contentType": "text/javascript",
+      "passed": true
+    },
+    {
+      "file": "energy-house-loads.js",
+      "bytes": 1358,
+      "sha256": "6e9ddd22aff52a556dd68757abbe54be9a9e6586f2d4c9af8cda1e8ea14640a2",
+      "httpStatus": 200,
+      "contentType": "text/javascript",
+      "passed": true
+    },
+    {
+      "file": "energy-house.js",
+      "bytes": 11346,
+      "sha256": "c46285205012132a761d7a4d0cc3504160a417547d516a28876d41c7e1b14b3d",
+      "httpStatus": 200,
+      "contentType": "text/javascript",
+      "passed": true
+    },
+    {
+      "file": "energy-layout.js",
+      "bytes": 1238,
+      "sha256": "cd4559181e334060e6bbd311fa99c77a7fb422be64ad42d5f91c2509b4fe8e4c",
+      "httpStatus": 200,
+      "contentType": "text/javascript",
+      "passed": true
+    },
+    {
+      "file": "energy-model.js",
+      "bytes": 8068,
+      "sha256": "8af29c4da33b4017b38664297706b8fbc1d067175fb834b475105d77fb7a9e28",
+      "httpStatus": 200,
+      "contentType": "text/javascript",
+      "passed": true
+    },
+    {
+      "file": "energy-scene.js",
+      "bytes": 30375,
+      "sha256": "37e3afaa45a625a0b1588ad686e0fb3c499097dd59ee44261f7cac71f2183520",
+      "httpStatus": 200,
+      "contentType": "text/javascript",
+      "passed": true
+    },
+    {
+      "file": "energy-weather.js",
+      "bytes": 4287,
+      "sha256": "eba98b4548fc98552ca1bc84841f58baa9c141a1349f841d84428726dfeeff4e",
+      "httpStatus": 200,
+      "contentType": "text/javascript",
+      "passed": true
+    },
+    {
+      "file": "energy-wiring.js",
+      "bytes": 1481,
+      "sha256": "89fd33dfe84ccd6aa367dce75b20d49c3be1f393c155af5fdfb5bcf725d08593",
+      "httpStatus": 200,
+      "contentType": "text/javascript",
+      "passed": true
+    },
+    {
+      "file": "index.html",
+      "bytes": 407998,
+      "sha256": "1592fe90f8dc32117d65f454f4adbaa7c980b64c88b3ea90433acd10ad98a0b9",
+      "httpStatus": 200,
+      "contentType": "text/html; charset=utf-8",
+      "passed": true
+    },
+    {
+      "file": "sales-kit-bridge.js",
+      "bytes": 2769,
+      "sha256": "2e3d3217bd230a25c683bb0d1b62ccb57105c0e759e2b86bf16ecf2d5433e184",
+      "httpStatus": 200,
+      "contentType": "text/javascript",
+      "passed": true
+    },
+    {
+      "file": "vendor/three/addons/controls/OrbitControls.js",
+      "bytes": 32451,
+      "sha256": "7291ace62ee914520d84d518635d7f192bfb2a3fe6e3d8f69719cdb94a6b4367",
+      "httpStatus": 200,
+      "contentType": "text/javascript",
+      "passed": true
+    },
+    {
+      "file": "vendor/three/addons/loaders/GLTFLoader.js",
+      "bytes": 108522,
+      "sha256": "d073b438e6a07e1359741dd5d6c76c953420cc0d4fd84eb1bdde94315540e6a3",
+      "httpStatus": 200,
+      "contentType": "text/javascript",
+      "passed": true
+    },
+    {
+      "file": "vendor/three/addons/utils/BufferGeometryUtils.js",
+      "bytes": 31906,
+      "sha256": "9be041e96308775d00e2695cc607645b9a9b64fd7c0e759dd8f7c00a8d92becb",
+      "httpStatus": 200,
+      "contentType": "text/javascript",
+      "passed": true
+    },
+    {
+      "file": "vendor/three/three.module.js",
+      "bytes": 1326016,
+      "sha256": "c6eacae1ec5fd832160227ca7441311c8b30dee0419af87954fb9df6d105bf1f",
+      "httpStatus": 200,
+      "contentType": "text/javascript",
+      "passed": true
+    }
+  ]
+}

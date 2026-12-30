@@ -1,0 +1,36 @@
+{
+  "source": "models/sigenstor-neo/sigenstor-neo.glb",
+  "source_sha256": "8deff52769e813acdb5295ae89af2e5f0526f6bb0a5f01d4e76be4a59c3a6208",
+  "parts": [
+    {
+      "id": "sigen-neo-ec",
+      "source_group": "SigenStor_Neo_EC_360mm",
+      "dimensions_mm": [
+        800.0,
+        360.0,
+        235.0
+      ],
+      "sha256_glb": "13aa35a763d6b73f54ff14f020550607dd3712631e45375c1dc9cc12b210b5cc"
+    },
+    {
+      "id": "sigen-neo-bat",
+      "source_group": "SigenStor_Neo_BAT_295mm",
+      "dimensions_mm": [
+        800.0,
+        295.0,
+        232.5
+      ],
+      "sha256_glb": "f2c76f6e4278db940fb09909a28414c0b9f7270df2f92405e014c46a6523315e"
+    },
+    {
+      "id": "sigen-neo-base",
+      "source_group": "Base_50mm",
+      "dimensions_mm": [
+        796.0,
+        50.0,
+        227.0
+      ],
+      "sha256_glb": "23b16564bcbab750a9b1c4e954250fdebc35f32b047e850b7ad266723d5f3d15"
+    }
+  ]
+}

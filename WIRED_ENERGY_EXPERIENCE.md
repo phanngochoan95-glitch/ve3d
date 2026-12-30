@@ -1,6 +1,6 @@
 # Trình bày hệ điện 3D — bản xem trước V1
 
-> Bản mới nhất: [V4 — LD160, đúng tỷ lệ, cắt mái, dây vuông góc và thời tiết](ENERGY_REFINEMENTS_V4.md). Kết quả UI V1 không bao gồm các thay đổi V2–V4; V4 có kiểm tra Node/HTTP, chưa nghiệm thu trực quan vì CUA lỗi.
+> Bản mới nhất: [V5 — tích hợp bộ vẽ/hồ sơ từ main, Sigen EC/BAT/đế và thư viện model dùng chung](ENERGY_MERGE_V5.md). Kết quả UI V1 không bao gồm V2–V5; V5 có kiểm tra Node, DOM mô phỏng và HTTP, chưa nghiệm thu hình ảnh bằng trình duyệt vì CUA lỗi. Nội dung V1 bên dưới là lịch sử.
 
 > Đã bổ sung model SolaX/Sigen/LONGi theo yêu cầu tiếp theo của anh. Xem [cách dùng và trạng thái kiểm chứng V2](ENERGY_EQUIPMENT_V2.md). Kết quả UI V1 bên dưới chưa bao gồm thay đổi model V2.
 

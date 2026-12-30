@@ -29,7 +29,8 @@ globalThis.fetch=async(input,options)=>{
   return nativeFetch(input,options);
 };
 const T=await import('../vendor/three/three.module.js');
-const {ENERGY_EQUIPMENT,equipmentPanelSpec,matchingPanelEquipment,loadEquipmentAsset,loadInteriorAsset,ENERGY_INTERIOR_ASSETS}=await import('../energy-equipment.js');
+const {ENERGY_EQUIPMENT,equipmentPanelSpec,matchingPanelEquipment,loadEquipmentAsset,loadInteriorAsset,ENERGY_INTERIOR_ASSETS,energyEquipmentSelection}=await import('../energy-equipment.js');
+const {loadLibraryModel}=await import('../design-model-assets.js');
 const {createEnergyScene}=await import('../energy-scene.js');
 const {allocateHouseLoads}=await import('../energy-house-loads.js');
 const {calculateEnergyFlow}=await import('../energy-model.js');
@@ -95,9 +96,9 @@ test('switching devices keeps one Sigen assembly, restores generic storage for S
   for(const id of ['solax-x1-hyb-lv','solax-x3-neo-lv','sigenstor-neo','solax-x1-hyb-lv']){
     assert.equal(await scene.setEquipment(id,'longi-650','generic'),true);
     assert.equal(scene.group.children.filter(g=>g.name==='energy-library-equipment').length,1);
-    const sigen=scene.group.getObjectByName('sigenstor-neo');
+    const sigen=scene.group.getObjectByName('energy-sigen-assembly');
     assert.equal(Boolean(sigen),id==='sigenstor-neo');
-    if(sigen){for(const name of ['SigenStor_Neo_EC_360mm','SigenStor_Neo_BAT_295mm','Base_50mm'])assert.ok(sigen.getObjectByName(name));}
+    if(sigen){for(const name of ['sigen-neo-ec','sigen-neo-bat','sigen-neo-base'])assert.ok(sigen.getObjectByName(name));}
   }
   scene.dispose();assert.equal(api.camera.fov,45);assert.equal(services.sunMesh.visible,true);
 });
@@ -305,13 +306,40 @@ test('inverters and storage retain library dimensions on both small and large ho
     const {api,services}=fixture();Object.assign(api.state,{houseW,houseL});const scene=createEnergyScene(api,services);
     for(const id of ['solax-x1-hyb-lv','solax-x3-neo-lv','sigenstor-neo']){
       await scene.setEquipment(id,null);
-      const device=scene.group.getObjectByName(id),size=new T.Box3().setFromObject(device).getSize(new T.Vector3()).multiplyScalar(1000);
+      const device=scene.group.getObjectByName(id==='sigenstor-neo'?'energy-sigen-assembly':id),size=new T.Box3().setFromObject(device).getSize(new T.Vector3()).multiplyScalar(1000);
       const expected=manifest.find(record=>record.id===id).dimensions_mm;
       expected.forEach((value,index)=>assert.ok(Math.abs(size.getComponent(index)-value)<.1));
       if(id!=='sigenstor-neo')assert.ok(Math.abs(new T.Box3().setFromObject(scene.group.getObjectByName('energy-battery-solax-ld160')).getSize(new T.Vector3()).y-.953)<1e-6);
     }
     scene.dispose();
   }
+});
+
+test('Sigen presentation uses separate EC/base and adds BAT only when selected',async()=>{
+  const {api,services}=fixture(),state=JSON.stringify(api.state),scene=createEnergyScene(api,services);
+  for(const [batteryId,height,count]of [['none',.410,2],['sigen-neo-bat',.705,3],['none',.410,2]]){
+    await scene.setEquipment('sigen-neo-ec',null,batteryId);
+    const assembly=scene.group.getObjectByName('energy-sigen-assembly');assert.equal(assembly.children.length,count);
+    assert.ok(Math.abs(new T.Box3().setFromObject(assembly).getSize(new T.Vector3()).y-height)<1e-6);
+    assert.equal(Boolean(assembly.getObjectByName('sigen-neo-bat')),batteryId!=='none');
+    assert.equal(scene.group.getObjectByName('energy-battery-solax-ld160'),undefined);
+    const selected=energyEquipmentSelection('sigen-neo-ec',batteryId),flow=calculateEnergyFlow({installedKwp:5.58,batteryEnabled:selected.hasBattery});
+    scene.update(flow);assert.equal(scene.wirePaths().find(w=>w.id==='battery').visible,batteryId!=='none');
+    if(!selected.hasBattery)assert.equal(flow.batteryChargeKw+flow.batteryDischargeKw,0);
+  }
+  assert.equal(energyEquipmentSelection('sigen-neo-ec','solax-ld160').batteryId,'none');
+  assert.equal(energyEquipmentSelection('solax-x1-hyb-lv','sigen-neo-bat').batteryId,'solax-ld160');
+  assert.equal(energyEquipmentSelection('sigenstor-neo').batteryId,'sigen-neo-bat');
+  assert.equal(JSON.stringify(api.state),state);scene.dispose();
+});
+
+test('design and presentation share decoded GLBs and closing either clone preserves shared resources',async()=>{
+  const design=await loadLibraryModel('solax-ld160'),presentation=await loadEquipmentAsset('solax-ld160');
+  const first=root=>{let found;root.traverse(mesh=>{if(mesh.isMesh&&!found)found=mesh;});return found;};
+  const a=first(design),b=first(presentation);assert.equal(a.geometry,b.geometry);assert.equal(a.material,b.material);
+  let disposed=0;a.geometry.addEventListener('dispose',()=>disposed++);a.material.addEventListener('dispose',()=>disposed++);
+  const {api,services}=fixture(),scene=createEnergyScene(api,services);await scene.setEquipment('solax-x1-hyb-lv','longi-620');scene.dispose();
+  assert.equal(disposed,0);
 });
 
 test('main house board has its own selection and all load current passes through it',async()=>{

@@ -1,0 +1,13 @@
+PASS A/B snapshots are independent, immutable, and retain complete scene evidence
+PASS fresh expected revisions reject stale tabs without overwriting either variant
+PASS bundle JSON roundtrip preserves images, panel spec, overhang, facts, survey and outside equipment
+PASS invalid imports and final-variant removal are atomic
+PASS removing active B selects retained A without changing its geometry
+PASS quota errors preserve previous saved data and never produce a success result
+PASS corrupted local storage remains untouched instead of silently creating a blank project list
+PASS an intervening storage update is detected before write
+PASS missing cloud is reported accurately rather than treating a local export as sync
+PASS authenticated adapter contract supports a second device and rejects competing cloud updates
+PASS edits made during an upload survive and are explicitly reported as not yet synced
+PASS a remote payload with the wrong project id is never imported
+Design projects: 12/12 checks passed

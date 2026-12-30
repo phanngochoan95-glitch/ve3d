@@ -1,0 +1,8 @@
+PASS posting is pending until an authenticated correlated acknowledgement arrives
+PASS wrong origin, window, schema, transfer id and hash cannot acknowledge a transfer
+PASS A to B keeps B and ignores delayed acknowledgements and regressions
+PASS pending timeout reports failure without pretending receiver acceptance
+PASS an already queued timeout for A cannot fail the newer B transfer
+PASS receiver rejection preserves the transfer identity and actionable reason
+PASS closed or failing transport fails clearly and cannot be changed by late ACK
+Design transfer: 7/7 checks passed

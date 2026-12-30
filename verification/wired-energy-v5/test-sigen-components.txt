@@ -1,0 +1,11 @@
+PASS three standalone GLBs have their own geometry and preserve the source component only
+PASS EC, battery and base presets have separate roles and never infer a rating
+PASS the default assembly contains only inverter and base, 410mm high
+PASS adding a battery stacks three parts without overlap, total 705mm
+PASS no-battery configuration ignores a stale capacity value and calculates direct self-use only
+PASS unknown battery capacity blocks storage savings; a stated capacity restores the energy balance
+PASS base rejects electrical ratings and never becomes a battery in the BOM
+PASS legacy combined records split explicitly while preserving position and selected ratings
+PASS split records and separate BOM quantities survive scene JSON without adding a battery
+PASS reports for the no-battery assembly contain EC and base, with zero storage capacity
+10/10 Sigen component checks passed

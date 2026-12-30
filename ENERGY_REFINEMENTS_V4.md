@@ -1,5 +1,7 @@
 # Sửa bản trình bày theo góp ý — V4
 
+> Đã có [bản tích hợp V5](ENERGY_MERGE_V5.md) sau khi anh duyệt lấy main mới làm nền. Các ghi nhận Git/chưa ghép trong V4 dưới đây là lịch sử.
+
 Ngày 30/12/2026. Nhánh riêng `feat/wired-energy-experience` trong `solar-3d-wired-upgrade`; anh đã yêu cầu commit/push và kiểm tra xung đột với nhánh chính. Chưa ghép hai nhánh hoặc xác minh triển khai production.
 
 ## Mở bản hiện tại

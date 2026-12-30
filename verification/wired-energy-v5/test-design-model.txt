@@ -1,0 +1,23 @@
+PASS L polygon retains concave interior angle and exact area/perimeter
+PASS coordinate edit recalculates reflex interior angle rather than smaller angle
+PASS simple polygon rejects crossings, touching, repeats and non-finite coordinates
+PASS polygon containment detects an edge bridging a concave notch despite inside vertices
+PASS undefined model migrates to a complete default; invalid models fail explicitly
+PASS IDs and passive shading semantics are validated without clamping
+PASS measured members calculate a 3D length and hollow-section mass with assumptions
+PASS placement coordinates and electrical assignment survive a JSON roundtrip
+PASS primary footprint changes the actual triangulated roof and wall footprint
+PASS zone bases are orthonormal with correct cardinal normal and real pitch
+PASS zones cannot generate below-ground roofs and obstacles have independent IDs
+PASS holes cut the triangulated roof and do not block sunlight
+PASS hole topology and below-ground slopes fail before state is applied
+PASS rendered member length and returned BOM/bounds use the same geometry
+PASS layout overrides move one physical panel without changing circuits or the source layout
+PASS physical containment validates each active panel rather than a whole-group hull
+PASS placement respects roof holes, touching boundaries and measured surface clearance
+PASS runtime projection grouping skips ghosts and applies individual panel rotation
+PASS obstacle UV footprints include clearance and filter other elevations/explicit roofs
+PASS legacy flat holes replace only the slab while retaining installation coordinates
+PASS rack configuration rejects unknown fields and invalid structural dimensions before import
+
+21/21 design-model checks passed

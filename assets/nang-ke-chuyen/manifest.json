@@ -1,0 +1,189 @@
+{
+  "version": 1,
+  "sourceProject": "Nắng Kể Chuyện",
+  "sourceFolder": "04_Cong-cu-3D/thu-vien-thiet-bi",
+  "assets": [
+    "solax-x1-hyb-lv",
+    "solax-x3-neo-lv",
+    "sigenstor-neo",
+    "longi-620",
+    "longi-650"
+  ],
+  "files": [
+    {
+      "path": "models/solax-x1-hyb-lv/solax-x1-hyb-lv.glb",
+      "bytes": 5176588,
+      "sha256": "abb9589edfefe5f0f0ac691be38d1b5f2f09cd21b6b792806e58e1daa4831ffd"
+    },
+    {
+      "path": "models/solax-x1-hyb-lv/preview.png",
+      "bytes": 55426,
+      "sha256": "a204813e668b3c0c6a3c49231b0e15642916c4ec51145e30c53a3a848f05362c"
+    },
+    {
+      "path": "models/solax-x1-hyb-lv/front.png",
+      "bytes": 50282,
+      "sha256": "cd1bda6e58909ebe8099aba321be44b88a8627d65f1fe22abc4d529b891062a9"
+    },
+    {
+      "path": "models/solax-x1-hyb-lv/back.png",
+      "bytes": 139049,
+      "sha256": "f3bc70726eb35e58582c6c7b16e89c5e8c7897db6dbff0b317dbc5d1558351e2"
+    },
+    {
+      "path": "models/solax-x1-hyb-lv/bottom.png",
+      "bytes": 91127,
+      "sha256": "c034454a79e1ce26f7e7b67f1cae42d37457ecb7a45f4520e4293ad5201d0067"
+    },
+    {
+      "path": "models/solax-x1-hyb-lv/metadata.json",
+      "bytes": 3884,
+      "sha256": "54dcdbb5738803ad026df20b8294c45576a27fbff8a3ecb90aea6e83cdbf7793"
+    },
+    {
+      "path": "models/solax-x1-hyb-lv/NOTE.md",
+      "bytes": 2554,
+      "sha256": "74c0d0d9febf454ad2efbf28dd8940a40a6b7f20ebdf9af8bacb6c9fe8e49030"
+    },
+    {
+      "path": "models/solax-x3-neo-lv/solax-x3-neo-lv.glb",
+      "bytes": 4207032,
+      "sha256": "1a69017c4721daeeda99defba69ceb98765d67a13fa293ebe4b074e425c3c7fd"
+    },
+    {
+      "path": "models/solax-x3-neo-lv/preview.png",
+      "bytes": 82573,
+      "sha256": "f1eeb72aab0f6af823c4af6ad55d1a79e72073cea83324bf557c72309a1296d3"
+    },
+    {
+      "path": "models/solax-x3-neo-lv/front.png",
+      "bytes": 72478,
+      "sha256": "3c7531ea82322e8ac30aa97b147630458d0bccc586df8ac91d5e82c681ce5401"
+    },
+    {
+      "path": "models/solax-x3-neo-lv/back.png",
+      "bytes": 125347,
+      "sha256": "27886ee71b2b9cb648ff8345f1cbc62bc2e071b8534a4d3d0aeb627cb091dd9b"
+    },
+    {
+      "path": "models/solax-x3-neo-lv/bottom.png",
+      "bytes": 104722,
+      "sha256": "053919dacba2d22c5b8c6473e85bf2aeaece4603ac2b7b61a39c9d649d70c51f"
+    },
+    {
+      "path": "models/solax-x3-neo-lv/metadata.json",
+      "bytes": 4281,
+      "sha256": "9da9d36fffcd72e5609a480e0dba5bb23ea454daca681673bee7eb0f47f35345"
+    },
+    {
+      "path": "models/solax-x3-neo-lv/NOTE.md",
+      "bytes": 2887,
+      "sha256": "81addf9a9cf0924bc1765c2e1379691f341121cd2fc51b69e41ba54bc89fd74d"
+    },
+    {
+      "path": "models/sigenstor-neo/sigenstor-neo.glb",
+      "bytes": 6430992,
+      "sha256": "8deff52769e813acdb5295ae89af2e5f0526f6bb0a5f01d4e76be4a59c3a6208"
+    },
+    {
+      "path": "models/sigenstor-neo/preview.png",
+      "bytes": 54016,
+      "sha256": "da3f1230adefc9437c74d881cf5b07243df77159c74fb48e4b58602c2710e8a2"
+    },
+    {
+      "path": "models/sigenstor-neo/front.png",
+      "bytes": 29179,
+      "sha256": "446f9cf00a4870e668994f9054771b4d45d2d6a045c0c82ab02be0b1aa8f0a4e"
+    },
+    {
+      "path": "models/sigenstor-neo/back.png",
+      "bytes": 123374,
+      "sha256": "9f73b05c347f570aaaf390e98b2619d1c93abf5af6446b3f7263e7675f904cdf"
+    },
+    {
+      "path": "models/sigenstor-neo/bottom.png",
+      "bytes": 59024,
+      "sha256": "7c9e5748ff1038235104a63650ccdc037a0f2a5266c9f9dbe6db246a34e8f27f"
+    },
+    {
+      "path": "models/sigenstor-neo/metadata.json",
+      "bytes": 5607,
+      "sha256": "9301f98da791ce0e7a3fb051779fc0131f0e246efe72391d6eb9a98e31b45c81"
+    },
+    {
+      "path": "models/sigenstor-neo/NOTE.md",
+      "bytes": 3679,
+      "sha256": "55851f8b0772ff3868ce80c57de78490e824f964218b54538a9802d52435841a"
+    },
+    {
+      "path": "models/longi-620/longi-620.glb",
+      "bytes": 985016,
+      "sha256": "304f776b3ac60365156f5aee6a14f5226e746776fa7b092bf61906abb1b9b5b0"
+    },
+    {
+      "path": "models/longi-620/preview.png",
+      "bytes": 262299,
+      "sha256": "9d52b6eab111a2bb0f8d0b4ad09eff408e9b3011889fdcf27040b6ab094cac8d"
+    },
+    {
+      "path": "models/longi-620/front.png",
+      "bytes": 219897,
+      "sha256": "79aa2e9c142d504cee6548558b25f82a13ba9ca692d26b17ce5b2b4bb9e02c32"
+    },
+    {
+      "path": "models/longi-620/back.png",
+      "bytes": 284429,
+      "sha256": "3c761d4cb40f1e16c0292db7c4a76b423f78deb473a84b3b9509e012ea11d4cf"
+    },
+    {
+      "path": "models/longi-620/bottom.png",
+      "bytes": 269749,
+      "sha256": "9218274ba36f8e2329bec80036e46a456c8811b8ddd4352bd0cdc259c7068a28"
+    },
+    {
+      "path": "models/longi-620/metadata.json",
+      "bytes": 4412,
+      "sha256": "32d3bd39c10f520d1910ff1178c2b15a36a3cafdc995e4028a7c1615317ebd2f"
+    },
+    {
+      "path": "models/longi-620/NOTE.md",
+      "bytes": 2998,
+      "sha256": "6b4d20b0e72df2e133cb8de7e8a2b0a95e4d75929273841fcbfdc34a7cc54fd8"
+    },
+    {
+      "path": "models/longi-650/longi-650.glb",
+      "bytes": 798960,
+      "sha256": "5acb767bd8cd51b48e5430e8f9009a394a7ceb0f301e5e5b5d75f2f4499df1f4"
+    },
+    {
+      "path": "models/longi-650/preview.png",
+      "bytes": 69468,
+      "sha256": "9c5b0fedf5474910d2f6c306fc6b2dfcd949310c6a26246f3358366295860b55"
+    },
+    {
+      "path": "models/longi-650/front.png",
+      "bytes": 55424,
+      "sha256": "adff5afbed3e2239391c8e67efb22da73012af7e363ebbd990a1f6c72d2b0643"
+    },
+    {
+      "path": "models/longi-650/back.png",
+      "bytes": 280052,
+      "sha256": "73db4f738ff5b78fce761231de7a2407501f79016239ad4eac355ecafbd35a85"
+    },
+    {
+      "path": "models/longi-650/bottom.png",
+      "bytes": 107938,
+      "sha256": "7e73b9aa5f9cd2fca3979cceb70bf120f380812dcaf6d55946c15445af7947ab"
+    },
+    {
+      "path": "models/longi-650/metadata.json",
+      "bytes": 5409,
+      "sha256": "9b73f1570d1f1e7de82021988134f4110b45f6e7ec81515c087d54cddae47bfd"
+    },
+    {
+      "path": "models/longi-650/NOTE.md",
+      "bytes": 3633,
+      "sha256": "4d98d3a118737792fe877e56964014c7b98528754b47224daba187111f922e59"
+    }
+  ]
+}

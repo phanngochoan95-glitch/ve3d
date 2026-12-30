@@ -1,0 +1,9 @@
+PASS five canonical GLBs and all copied files match the local import manifest
+PASS LONGi 620 is LR8-66HGD with its own STC values, distinct from the old LR7 default
+PASS LONGi 650 has separate model, voltage and power; altered specs never borrow its appearance
+PASS series models provide source dimensions without fabricated power, capacity, clearances or approval
+PASS changed manual dimensions or model detach appearance; URLs cannot become library paths
+PASS Sigen AIO with unknown battery capacity cannot produce fabricated self-use or savings
+PASS equipment binding survives project JSON and normalization alongside panel provenance
+PASS report includes Sigen capacity as unknown and has no invented storage savings
+8/8 equipment library checks passed

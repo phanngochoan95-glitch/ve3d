@@ -1,0 +1,117 @@
+{
+  "id": "solax-x1-hyb-lv",
+  "brand": "SolaX",
+  "title": "SolaX 1 pha",
+  "subtitle": "X1-HYB-LV",
+  "type": "hyb",
+  "category": "Biến tần hybrid",
+  "badge": "Mẫu anh đã duyệt",
+  "dimensions_mm": [
+    397,
+    490,
+    201
+  ],
+  "dimension_label": "Rộng × cao tổng × sâu",
+  "power_label": "Dải 3–6 kW",
+  "sources": [
+    {
+      "document_id": "doc-078-ds-x1-hyb-lv",
+      "name": "DS_X1-HYB-LV.pdf",
+      "pages": [
+        1,
+        2
+      ],
+      "purpose": "Ảnh mặt máy, thông số datasheet V2.0",
+      "sha256": "d97a9d4b5db2bf860f76da98e27c2e8bff74242df12d0381b354bd8c9a04b5d3",
+      "relative": "Solax full\\01.X1-HYB-LV(-EU) Series\\DS_X1-HYB-LV.pdf"
+    },
+    {
+      "document_id": "doc-082-um-x1-hyb-lv",
+      "name": "UM_X1-HYB-LV.pdf",
+      "pages": [
+        12,
+        39,
+        43,
+        44
+      ],
+      "purpose": "Ngoại hình, kích thước và cụm cổng",
+      "sha256": "fdd2a6a54caf90b7401243a5d94fd6efbc8ee8dfa58a6bc3e23bd0511dd06b30",
+      "relative": "Solax full\\01.X1-HYB-LV(-EU) Series\\UM_X1-HYB-LV.pdf"
+    }
+  ],
+  "facts": [
+    {
+      "label": "Một pha, pin áp thấp",
+      "value": "Dải 3.0 / 3.7 / 4.0 / 5.0 / 6.0 kW",
+      "source": "DS p1–2"
+    },
+    {
+      "label": "Kích thước",
+      "value": "397 × 490 × 201 mm; vỏ cao 457 mm",
+      "source": "UM PDF p39 / hình 7-3"
+    },
+    {
+      "label": "Đầu vào PV",
+      "value": "Tối đa 550 V; 2 MPPT; 16 A / 16 A",
+      "source": "DS p2"
+    },
+    {
+      "label": "Pin lưu trữ",
+      "value": "40–60 V; dòng tối đa khác theo công suất",
+      "source": "DS p2"
+    },
+    {
+      "label": "EPS / bảo vệ",
+      "value": "Chuyển mạch <4 ms; IP65",
+      "source": "DS p2"
+    },
+    {
+      "label": "Giao tiếp",
+      "value": "RS485, CAN, USB, DI/DO theo bản LV",
+      "source": "DS p2"
+    }
+  ],
+  "remember": [
+    "Giữ đúng tên X1-HYB-LV; tài liệu bản EU riêng có thể khác khối lượng/giao tiếp.",
+    "Thư viện chính chỉ dùng một bản không quạt kế thừa mẫu đã duyệt; quạt của bản 5/6 kW được ghi trong note.",
+    "490 mm là chiều cao có đầu nối; riêng thân vỏ 457 mm.",
+    "Khả năng cấp tải khi mất lưới phải xét cổng EPS và cấu hình thực tế."
+  ],
+  "ideas": [
+    "Minh họa biến tần hybrid 1 pha trong hệ gia đình.",
+    "Chỉ vị trí nhóm PV, pin, lưới, EPS khi giải thích luồng điện.",
+    "Đặt cạnh SolaX 3 pha NEO để giải thích hai dòng thiết bị."
+  ],
+  "limits": [
+    "Mô hình dựng lại từ PDF, không phải CAD hãng.",
+    "Bo góc, lá tản nhiệt và chi tiết nhỏ ước lượng theo ảnh; không dùng đo khoan/đấu dây.",
+    "Màn hình là hình minh họa từ ảnh hãng, không phải số liệu vận hành thực."
+  ],
+  "variants": "Các mức công suất giữ cùng một asset; không tạo bản GLB riêng theo quạt/công suất.",
+  "note_path": "models/solax-x1-hyb-lv/NOTE.md",
+  "glb_path": "models/solax-x1-hyb-lv/solax-x1-hyb-lv.glb",
+  "preview_path": "models/solax-x1-hyb-lv/preview.png",
+  "status": "based_on_user_approved_hyb_study; canonical_single_asset",
+  "validation": {
+    "id": "solax-x1-hyb-lv",
+    "bytes": 5176588,
+    "dimensions_mm": [
+      397.0000147819519,
+      490.00000565983356,
+      201.00000018847408
+    ],
+    "meshes": 137,
+    "expected_dimensions_mm": [
+      397,
+      490,
+      201
+    ],
+    "max_envelope_difference_mm": 1.4781951904296875e-05,
+    "envelope_check": "PASS"
+  },
+  "sha256_glb": "abb9589edfefe5f0f0ac691be38d1b5f2f09cd21b6b792806e58e1daa4831ffd",
+  "import_provenance": {
+    "project": "Nắng Kể Chuyện",
+    "source_metadata_sha256": "96cf132e831f3e6fe4354e7295653d7c6413917c32f18f3178493f91ccad236b"
+  }
+}

@@ -1,2 +1,7 @@
 # Preserve the original Kenney distribution license, including mixed CRLF bytes.
 assets/interior/LICENSE.txt binary
+# Asset manifests hash the exact bytes; keep their text portable across checkouts.
+assets/nang-ke-chuyen/**/*.json text eol=lf
+assets/nang-ke-chuyen/**/*.md text eol=lf
+assets/nang-ke-chuyen/**/*.glb binary
+assets/nang-ke-chuyen/**/*.png binary

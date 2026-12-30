@@ -1,7 +1,7 @@
 import { calculateEnergyFlow, describeEnergyFlow, ENERGY_PRESETS, formatEnergyKw as kw } from './energy-model.js';
 import { createEnergyScene } from './energy-scene.js';
 import { placeEnergyTags } from './energy-layout.js';
-import { ENERGY_EQUIPMENT, inverterEquipment, batteryEquipment, panelEquipment, equipmentPanelSpec, matchingPanelEquipment } from './energy-equipment.js';
+import { ENERGY_EQUIPMENT, inverterEquipment, panelEquipment, equipmentPanelSpec, matchingPanelEquipment,energyEquipmentSelection,energyEquipmentReference } from './energy-equipment.js';
 import { HOUSE_LOADS,allocateHouseLoads } from './energy-house-loads.js';
 import { ENERGY_CONNECTIONS,energyWiringState } from './energy-wiring.js';
 import { ENERGY_WEATHER_LABELS } from './energy-weather.js';
@@ -63,9 +63,10 @@ export function createEnergyExperience(api, services) {
   let houseOpen=new URLSearchParams(location.search).get('house')!=='closed';
   const savedModel=(()=>{try{return localStorage.getItem('ve3d.energy.model.v1');}catch{return null;}})();
   const requestedModel=new URLSearchParams(location.search).get('equipment')||savedModel;
-  let inverterModel=inverterEquipment.some(item=>item.id===requestedModel)?requestedModel:'solax-x1-hyb-lv';
+  const requestedInverter=requestedModel==='sigenstor-neo'||inverterEquipment.some(item=>item.id===requestedModel)?requestedModel:'solax-x1-hyb-lv';
   const requestedBattery=new URLSearchParams(location.search).get('battery')||(()=>{try{return localStorage.getItem('ve3d.energy.battery.v1');}catch{return null;}})();
-  let batteryModel=['generic',...batteryEquipment.map(item=>item.id)].includes(requestedBattery)?requestedBattery:'solax-ld160';
+  const initialEquipment=energyEquipmentSelection(requestedInverter,requestedBattery);
+  let inverterModel=initialEquipment.inverterId,batteryModel=initialEquipment.batteryId;
   let loadedInverter=null,loadedPanel=null,loadedBattery=null,equipmentBusy=false,equipmentError='',equipmentTicket=0;
   let placeholder = null, previousInert = false, originalOverflow = '', lastProjectionSignature = '';
   const launch = document.createElement('button');
@@ -115,7 +116,7 @@ export function createEnergyExperience(api, services) {
         </div>
         <section class="energy-appliances" aria-label="Thiết bị minh họa trong nhà"><div class="energy-appliance-heading"><b>Điện vào từng thiết bị</b><span>Minh họa theo tổng tải</span></div><ul>${HOUSE_LOADS.map(item=>`<li data-house-device="${item.id}"><i aria-hidden="true"></i><span>${item.name}</span><b>Chưa cấp</b></li>`).join('')}</ul></section>
         <section class="energy-tab-panel" id="energyFlowPanel" role="tabpanel" aria-labelledby="energyTabFlow"><div class="energy-controls">
-          <details class="energy-model-picker"><summary>Model 3D <span id="energyModelSummary"></span></summary><label class="energy-label" for="energyEquipmentInput">Inverter / hệ tích hợp</label><select id="energyEquipmentInput">${inverterEquipment.map(item=>`<option value="${item.id}">${item.name}</option>`).join('')}</select><label class="energy-label" for="energyBatteryModelInput">Pin lưu trữ</label><select id="energyBatteryModelInput">${batteryEquipment.map(item=>`<option value="${item.id}">${item.name} · ${item.nominalKwh} kWh</option>`).join('')}<option value="generic">Khối pin minh họa</option><option value="integrated" hidden>Sigen NEO · BAT tích hợp</option></select><p id="energyBatteryModelHint"></p><label class="energy-label" for="energyPanelModelInput">Tấm pin trên mái</label><select id="energyPanelModelInput"><option value="current">Theo thiết kế hiện có</option>${panelEquipment.map(item=>`<option value="${item.id}">${item.name}</option>`).join('')}</select><button type="button" class="energy-apply-panel" id="energyApplyPanel" disabled>Áp dụng tấm pin vào thiết kế</button><p id="energyPanelModelHint">Áp dụng tấm pin sẽ cập nhật model, Wp và Voc/Vmp; có thể Hoàn tác khi về thiết kế.</p><p>Inverter và pin dùng kích thước thật, cùng đơn vị mét với nhà. Giới hạn công suất ví dụ đặt riêng ở phần Giả định.</p></details>
+          <details class="energy-model-picker"><summary>Model 3D <span id="energyModelSummary"></span></summary><label class="energy-label" for="energyEquipmentInput">Inverter / hệ tích hợp</label><select id="energyEquipmentInput">${inverterEquipment.map(item=>`<option value="${item.id}">${item.name}</option>`).join('')}</select><label class="energy-label" for="energyBatteryModelInput">Pin lưu trữ</label><select id="energyBatteryModelInput"><option value="none">Không lắp pin lưu trữ</option><option value="solax-ld160">SolaX LD160 · 16 kWh</option><option value="sigen-neo-bat">Sigen NEO · BAT (chưa chọn kWh)</option><option value="generic">Khối pin minh họa</option></select><p id="energyBatteryModelHint"></p><label class="energy-label" for="energyPanelModelInput">Tấm pin trên mái</label><select id="energyPanelModelInput"><option value="current">Theo thiết kế hiện có</option>${panelEquipment.map(item=>`<option value="${item.id}">${item.name}</option>`).join('')}</select><button type="button" class="energy-apply-panel" id="energyApplyPanel" disabled>Áp dụng tấm pin vào thiết kế</button><p id="energyPanelModelHint">Áp dụng tấm pin sẽ cập nhật model, Wp và Voc/Vmp; có thể Hoàn tác khi về thiết kế.</p><p>Inverter và pin dùng kích thước thật, cùng đơn vị mét với nhà. Giới hạn công suất ví dụ đặt riêng ở phần Giả định.</p></details>
           <p class="energy-model-status" id="energyModelStatus" role="status" aria-live="polite"></p>
           <label class="energy-label" for="energyTopology">Cấu hình minh họa</label><select id="energyTopology"><option value="hybrid">Hybrid có ngõ dự phòng EPS</option><option value="grid">Inverter chỉ hòa lưới</option></select>
           <span class="energy-label" id="energyWeatherLabel">Thời tiết</span><div class="energy-segment" role="group" aria-labelledby="energyWeatherLabel"><button type="button" data-energy-weather="sun">${icon('sun')}Nắng</button><button type="button" data-energy-weather="cloud">${icon('cloud')}Mây</button><button type="button" data-energy-weather="rain">${icon('rain')}Mưa</button><button type="button" data-energy-weather="night">${icon('moon')}Đêm</button></div>
@@ -152,7 +153,7 @@ export function createEnergyExperience(api, services) {
     return { panels, watt, kwp: panels * watt / 1000, warnings, spec:api.getPanelSpec() };
   }
   function valuesForNodes() {
-    return { pv:kw(flow.pvKw), inverter:kw(flow.inverterToBusKw), bus:`AC ${kw(energyWiringState(flow).busKw)}`, main:kw(flow.servedLoadKw), load:kw(flow.servedLoadKw), battery: config.topology==='grid'||!config.batteryEnabled?'Không sử dụng':`${config.batterySoc}% · ${flow.batteryFlowKw>0?'sạc':flow.batteryFlowKw<0?'xả':'chờ'}`, grid:!config.gridAvailable?'Mất lưới':flow.gridImportKw>0?`Mua ${kw(flow.gridImportKw)}`:flow.gridExportKw>0?`Dư ${kw(flow.gridExportKw)}`:'Không trao đổi' };
+    return { pv:kw(flow.pvKw), inverter:kw(flow.inverterToBusKw), bus:`AC ${kw(energyWiringState(flow).busKw)}`, main:kw(flow.servedLoadKw), load:kw(flow.servedLoadKw), battery: batteryModel==='none'?'Không lắp pin':config.topology==='grid'||!flow.config.batteryEnabled?'Không sử dụng':`${config.batterySoc}% · ${flow.batteryFlowKw>0?'sạc':flow.batteryFlowKw<0?'xả':'chờ'}`, grid:!config.gridAvailable?'Mất lưới':flow.gridImportKw>0?`Mua ${kw(flow.gridImportKw)}`:flow.gridExportKw>0?`Dư ${kw(flow.gridExportKw)}`:'Không trao đổi' };
   }
   function showPanel(panel) {
     const device=panel==='device';
@@ -171,21 +172,22 @@ export function createEnergyExperience(api, services) {
     const record=ENERGY_EQUIPMENT[id];
     find('energyModelReference').hidden=!record;
     if(record){
-      find('energyModelPreview').src=`./assets/equipment/${id}/preview.png`;find('energyModelPreview').alt=record.name;
+      const reference=energyEquipmentReference(id);
+      find('energyModelPreview').src=reference.preview;find('energyModelPreview').alt=record.name;
       find('energyModelName').textContent=record.name;find('energyModelDimensions').textContent=record.size;
-      find('energyModelNote').href=`./assets/equipment/${id}/NOTE.html`;
+      find('energyModelNote').href=reference.note;
       find('energyNodeBody').textContent+=' '+record.note;
     }
-    if(key==='battery'&&!loadedBattery)find('energyNodeBody').textContent+=' Hình lưu trữ này là minh họa chung, chưa chọn model và chưa xác nhận tương thích với SolaX.';
+    if(key==='battery'&&!loadedBattery)find('energyNodeBody').textContent+=batteryModel==='none'?' Cấu hình hiện tại không lắp pin; không có công suất sạc/xả.':' Hình lưu trữ này là minh họa chung, chưa chọn model và chưa xác nhận tương thích với SolaX.';
     if(reveal)showPanel('device');
   }
   function syncEquipmentStatus(){
     find('energyEquipmentInput').value=inverterModel;
-    const integrated=inverterModel==='sigenstor-neo';
-    find('energyBatteryModelInput').disabled=integrated;
-    find('energyBatteryModelInput').value=integrated?'integrated':batteryModel;
-    find('energyBatteryModelHint').textContent=integrated?'Cụm Sigen dùng BAT riêng trong hệ tích hợp.':batteryModel==='solax-ld160'?'LD160: 16 kWh danh định · 356 × 953 × 289 mm. Chọn model giữ nguyên giả định công suất và SOC.':'Khối pin minh họa, chưa gắn model cụ thể.';
-    find('energyModelSummary').textContent=`${ENERGY_EQUIPMENT[loadedInverter||inverterModel].short} · ${integrated?'BAT':ENERGY_EQUIPMENT[loadedBattery||batteryModel]?.short||'Pin minh họa'} · ${ENERGY_EQUIPMENT[loadedPanel]?.short||source.spec?.model||'Theo thiết kế'}`;
+    const sigen=inverterModel==='sigen-neo-ec',picker=find('energyBatteryModelInput');
+    for(const option of picker.options)option.hidden=option.value!=='none'&&(sigen?option.value!=='sigen-neo-bat':option.value==='sigen-neo-bat');
+    picker.value=batteryModel;
+    find('energyBatteryModelHint').textContent=sigen?(batteryModel==='none'?'Sigen EC + chân đế, không có pin lưu trữ.':'Sigen EC + BAT + chân đế, ba model riêng; dung lượng BAT chưa chọn.'):batteryModel==='none'?'Không lắp pin; công suất sạc/xả bằng 0.':batteryModel==='solax-ld160'?'LD160: 16 kWh danh định · 356 × 953 × 289 mm. Chọn model giữ nguyên giả định công suất và SOC.':'Khối pin minh họa, chưa gắn model cụ thể.';
+    find('energyModelSummary').textContent=`${ENERGY_EQUIPMENT[loadedInverter||inverterModel].short} · ${batteryModel==='none'?'Không pin':ENERGY_EQUIPMENT[loadedBattery||batteryModel]?.short||'Pin minh họa'} · ${ENERGY_EQUIPMENT[loadedPanel]?.short||source.spec?.model||'Theo thiết kế'}`;
     find('energyModelStatus').textContent=equipmentBusy?'Đang tải model 3D…':equipmentError||`Thư viện Nắng Kể Chuyện · ${loadedPanel?'đã nạp model tấm pin':'tấm pin giữ hình hiện có; chưa có GLB đúng mã'}`;
     find('energyModelStatus').dataset.tone=equipmentError?'warning':'normal';
     dialog.setAttribute('aria-busy',String(equipmentBusy));
@@ -197,22 +199,22 @@ export function createEnergyExperience(api, services) {
     const panelId=matchingPanelEquipment(source.spec);
     try{
       if(!await currentScene.setEquipment(inverterModel,panelId,batteryModel)||ticket!==equipmentTicket||!active)return;
-      loadedInverter=inverterModel;loadedPanel=panelId;loadedBattery=inverterModel==='sigenstor-neo'?'sigenstor-neo':batteryModel==='generic'?null:batteryModel;
+      loadedInverter=inverterModel;loadedPanel=panelId;loadedBattery=['generic','none'].includes(batteryModel)?null:batteryModel;
       nodeNames.inverter=ENERGY_EQUIPMENT[inverterModel].short;
-      nodeNames.battery=inverterModel==='sigenstor-neo'?'Sigen NEO · BAT':ENERGY_EQUIPMENT[loadedBattery]?.short||'Lưu trữ minh họa';
+      nodeNames.battery=batteryModel==='none'?'Không lắp pin':ENERGY_EQUIPMENT[loadedBattery]?.short||'Lưu trữ minh họa';
       nodeNames.pv=ENERGY_EQUIPMENT[panelId]?.short||'Tấm quang điện';
       for(const key of ['inverter','battery','pv']){
         dialog.querySelector(`.energy-tag[data-energy-node="${key}"]>span`).textContent=nodeNames[key];
         for(const node of dialog.querySelectorAll(`[data-energy-node="${key}"]`))node.setAttribute('aria-label',`Giải thích ${nodeNames[key]}`);
       }
-      selectNode(selectedNode);lastProjectionSignature='';
+      selectNode(selectedNode);lastProjectionSignature='';sync();
       try{localStorage.setItem('ve3d.energy.model.v1',inverterModel);localStorage.setItem('ve3d.energy.battery.v1',batteryModel);}catch{}
     }catch(error){
       if(ticket!==equipmentTicket||!active)return;
       equipmentError='Chưa tải được model 3D. Đang giữ hình hiện có; chọn lại để thử.';
       console.warn('Không tải được model thiết bị:',error);
       if(loadedInverter)inverterModel=loadedInverter;
-      if(loadedInverter&&loadedInverter!=='sigenstor-neo')batteryModel=loadedBattery||'generic';
+      if(loadedInverter)batteryModel=loadedBattery||(loadedInverter==='sigen-neo-ec'?'none':'generic');
     }finally{if(ticket===equipmentTicket&&active){equipmentBusy=false;syncEquipmentStatus();}}
   }
   function syncMotionButton() {
@@ -235,7 +237,8 @@ export function createEnergyExperience(api, services) {
   }
   function sync() {
     source = readSource();
-    flow = calculateEnergyFlow({ ...config, installedKwp:source.kwp });
+    const physical=energyEquipmentSelection(inverterModel,batteryModel);
+    flow = calculateEnergyFlow({ ...config, batteryEnabled:config.batteryEnabled&&physical.hasBattery, installedKwp:source.kwp });
     const description = describeEnergyFlow(flow);
     find('energySource').textContent = `${source.panels} tấm · ${new Intl.NumberFormat('vi-VN',{maximumFractionDigits:2}).format(source.kwp)} kWp`;
     find('energyDesignWarning').hidden = source.warnings.length === 0;
@@ -243,7 +246,7 @@ export function createEnergyExperience(api, services) {
     find('energyPv').textContent = kw(flow.pvKw);
     find('energyLoad').textContent = kw(flow.servedLoadKw);
     find('energyBattery').textContent = kw(Math.abs(flow.batteryFlowKw));
-    find('energyBatteryLabel').textContent = flow.batteryFlowKw>0?'Đang sạc':flow.batteryFlowKw<0?'Đang xả':'Lưu trữ chờ';
+    find('energyBatteryLabel').textContent = !physical.hasBattery?'Không lắp pin':flow.batteryFlowKw>0?'Đang sạc':flow.batteryFlowKw<0?'Đang xả':'Lưu trữ chờ';
     find('energyGrid').textContent = kw(Math.abs(flow.gridFlowKw));
     find('energyGridLabel').textContent = !config.gridAvailable?'Lưới đã mất':flow.gridFlowKw<0?'Nhận từ lưới':flow.gridFlowKw>0?'Đưa ra lưới':'Điện lưới';
     find('energyTopology').value = config.topology;
@@ -253,8 +256,9 @@ export function createEnergyExperience(api, services) {
     find('energySocValue').textContent = `${config.batterySoc}%`;
     find('energyGridInput').checked = config.gridAvailable;
     find('energyExportInput').checked = config.allowExport;
-    find('energyBatteryEnabled').checked = config.batteryEnabled;
-    find('energySocInput').disabled = !config.batteryEnabled;
+    find('energyBatteryEnabled').checked = flow.config.batteryEnabled;
+    find('energyBatteryEnabled').disabled = !physical.hasBattery;
+    find('energySocInput').disabled = !flow.config.batteryEnabled;
     find('energyBatteryControls').hidden = config.topology==='grid';
     find('energyInverterLimit').value = config.inverterKw;
     find('energyBatteryLimit').value = config.batteryKw;
@@ -270,7 +274,7 @@ export function createEnergyExperience(api, services) {
     const nodeValues = valuesForNodes();
     for (const [key,value] of Object.entries(nodeValues)) {
       dialog.querySelector(`[data-energy-tag-value="${key}"]`).textContent=value;
-      dialog.querySelector(`[data-energy-diagram-value="${key}"]`).textContent=key==='battery'?`${config.batterySoc}%`:key==='grid'?kw(Math.abs(flow.gridFlowKw)):value;
+      dialog.querySelector(`[data-energy-diagram-value="${key}"]`).textContent=key==='battery'?(physical.hasBattery?`${config.batterySoc}%`:'Không pin'):key==='grid'?kw(Math.abs(flow.gridFlowKw)):value;
     }
     dialog.querySelector('[data-energy-diagram-value="dc"]').textContent=kw(flow.pvKw);
     const wiring=energyWiringState(flow),powers=wiring.powers;
@@ -354,7 +358,7 @@ export function createEnergyExperience(api, services) {
     const ctx=image.getContext('2d');
     ctx.fillStyle='#f7faf3';ctx.fillRect(0,0,image.width,image.height);
     ctx.fillStyle='#243447';ctx.font='700 30px "Segoe UI",sans-serif';ctx.fillText('VE3D · Dòng năng lượng',pad,48);
-    ctx.font='18px "Segoe UI",sans-serif';ctx.fillText(find('energySource').textContent+' · '+({sun:'Nắng',cloud:'Mây',night:'Ban đêm'}[config.weather])+' · '+(config.gridAvailable?'Có điện lưới':'Mất điện lưới')+' · '+(ENERGY_EQUIPMENT[loadedInverter]?.name||'Inverter minh họa')+' · '+(ENERGY_EQUIPMENT[loadedPanel]?.model||source.spec.model),pad,80);
+    ctx.font='18px "Segoe UI",sans-serif';ctx.fillText(find('energySource').textContent+' · '+({sun:'Nắng',cloud:'Mây',rain:'Mưa',night:'Ban đêm'}[config.weather])+' · '+(config.gridAvailable?'Có điện lưới':'Mất điện lưới')+' · '+(ENERGY_EQUIPMENT[loadedInverter]?.name||'Inverter minh họa')+' · '+(ENERGY_EQUIPMENT[loadedPanel]?.model||source.spec.model),pad,80);
     ctx.drawImage(canvas,0,106,width,viewHeight);
     const canvasRect=canvas.getBoundingClientRect(),ratio=width/canvasRect.width;
     const nodeValues=valuesForNodes();
@@ -437,15 +441,15 @@ export function createEnergyExperience(api, services) {
   find('energyHouseToggle').addEventListener('click',()=>{houseOpen=!houseOpen;scene?.setHouseOpen(houseOpen);lastProjectionSignature='';syncHouse();});
   find('energyTabFlow').addEventListener('click',()=>showPanel('flow'));
   find('energyTabDevice').addEventListener('click',()=>showPanel('device'));
-  find('energyEquipmentInput').addEventListener('change',event=>{inverterModel=event.target.value;refreshEquipment();});
-  find('energyBatteryModelInput').addEventListener('change',event=>{if(!['generic',...batteryEquipment.map(item=>item.id)].includes(event.target.value))return;batteryModel=event.target.value;refreshEquipment();});
+  find('energyEquipmentInput').addEventListener('change',event=>{const next=energyEquipmentSelection(event.target.value,batteryModel);inverterModel=next.inverterId;batteryModel=next.batteryId;refreshEquipment();});
+  find('energyBatteryModelInput').addEventListener('change',event=>{batteryModel=energyEquipmentSelection(inverterModel,event.target.value).batteryId;refreshEquipment();});
   find('energyPanelModelInput').addEventListener('change',event=>{
     find('energyApplyPanel').disabled=event.target.value==='current'||event.target.value===matchingPanelEquipment(source.spec);
   });
-  find('energyApplyPanel').addEventListener('click',()=>{
+  find('energyApplyPanel').addEventListener('click',async()=>{
     const id=find('energyPanelModelInput').value;
     if(!ENERGY_EQUIPMENT[id]||id===matchingPanelEquipment(source.spec))return;
-    close();services.applyPanelSpecification(equipmentPanelSpec(id));open();
+    close();try{await services.applyPanelSpecification(equipmentPanelSpec(id));}catch(error){api.notify(error.message,'warn');}open();
   });
   window.addEventListener('resize',()=>{if(active){services.resize();scene?.fit();lastProjectionSignature='';}});
   media.addEventListener('change',event=>{if(event.matches){paused=true;syncMotionButton();}});
@@ -462,7 +466,7 @@ export function createEnergyExperience(api, services) {
     const rect=canvas.getBoundingClientRect();
     const anchors=tags.map(tag=>{
       const p=scene.project(tag.dataset.energyNode);
-      return {key:tag.dataset.energyNode,tag,x:(p.x+1)/2*rect.width,y:(1-p.y)/2*rect.height-14,anchorX:(p.x+1)/2*rect.width,anchorY:(1-p.y)/2*rect.height,visible:p.visible,width:tag.offsetWidth||90,height:tag.offsetHeight||44};
+      return {key:tag.dataset.energyNode,tag,x:(p.x+1)/2*rect.width,y:(1-p.y)/2*rect.height-14,anchorX:(p.x+1)/2*rect.width,anchorY:(1-p.y)/2*rect.height,visible:p.visible&&(tag.dataset.energyNode!=='battery'||batteryModel!=='none'),width:tag.offsetWidth||90,height:tag.offsetHeight||44};
     });
     const signature=`${rect.width},${rect.height}:`+anchors.map(p=>`${Math.round(p.x)},${Math.round(p.y)},${p.width},${p.height},${p.visible}`).join(';');
     if(signature!==lastProjectionSignature){

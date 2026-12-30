@@ -1,0 +1,122 @@
+{
+  "id": "solax-x3-neo-lv",
+  "brand": "SolaX",
+  "title": "SolaX 3 pha NEO",
+  "subtitle": "X3-NEO-LV",
+  "type": "neo",
+  "category": "Biến tần hybrid",
+  "badge": "Theo bản vẽ manual",
+  "dimensions_mm": [
+    520,
+    743,
+    276
+  ],
+  "dimension_label": "Bao ngoài theo hình 7-3",
+  "power_label": "Dải 5–20 kW",
+  "sources": [
+    {
+      "document_id": "doc-092-ds-x3-neo-lv",
+      "name": "DS_X3_NEO_LV.pdf",
+      "pages": [
+        1,
+        2
+      ],
+      "purpose": "Datasheet V1.7, ảnh thiết bị và thông số",
+      "sha256": "2f236cfa1b76fd312b58e018e78787bdb984d65ecffa4c7d62a6965799ef4d88",
+      "relative": "Solax full\\04.X3-NEO-LV Series\\DS_X3_NEO_LV.pdf"
+    },
+    {
+      "document_id": "doc-095-um-x3-neo-lv",
+      "name": "UM_X3_NEO_LV.pdf",
+      "pages": [
+        48,
+        52,
+        53,
+        129
+      ],
+      "purpose": "Manual V2.0: kích thước, cổng và thông số",
+      "sha256": "06684c9e988007e782c0a495a1eb6da2d03bb882057ddde668a0e18ee27f0c1b",
+      "relative": "Solax full\\04.X3-NEO-LV Series\\UM_X3_NEO_LV.pdf"
+    }
+  ],
+  "facts": [
+    {
+      "label": "Ba pha, pin áp thấp",
+      "value": "5 / 8 / 10 / 12 / 15 / 20 kW",
+      "source": "DS p1–2"
+    },
+    {
+      "label": "Kích thước trong datasheet",
+      "value": "520 × 705 × 258 mm",
+      "source": "DS p2"
+    },
+    {
+      "label": "Bản vẽ lắp đặt",
+      "value": "Thân 491 × 705 mm; bao ngoài 520 × 743 × 276 mm",
+      "source": "UM PDF p48 / hình 7-3"
+    },
+    {
+      "label": "Đầu vào PV",
+      "value": "Tối đa 1.000 V; dải làm việc 160–950 V; 2 MPPT",
+      "source": "DS p2"
+    },
+    {
+      "label": "Khác biệt theo công suất",
+      "value": "MPPT 18/18, 36/18 hoặc 36/36 A; không dùng một trị số cho mọi bản",
+      "source": "DS p2"
+    },
+    {
+      "label": "Pin / EPS",
+      "value": "40–60 V; chuyển mạch <3 ms; EPS đỉnh 2 lần trong 10 s",
+      "source": "DS p2"
+    },
+    {
+      "label": "Môi trường",
+      "value": "IP65; −25…60°C, giảm công suất trên 45°C",
+      "source": "DS p2"
+    }
+  ],
+  "remember": [
+    "Có chênh cách ghi kích thước giữa datasheet và bản vẽ. Asset bám hình 7-3 cho bao ngoài; giữ cả hai số trong note.",
+    "Chỉ một ngoại hình đại diện, cụm cổng/quạt theo hình manual; không sinh 6 model theo công suất.",
+    "Dòng đầu vào PV, số string/MPPT và dòng pin thay đổi theo phiên bản.",
+    "Các tính năng có dấu * trong datasheet là tính năng cần cập nhật; không mô tả là đã có ở mọi firmware."
+  ],
+  "ideas": [
+    "Giải thích hybrid 3 pha và tải ưu tiên qua một thiết bị đại diện.",
+    "So sánh ngoại hình và vai trò với SolaX 1 pha.",
+    "Cảnh cận mặt LCD, nhóm PV, pin và cổng AC cho video hướng dẫn."
+  ],
+  "limits": [
+    "Bao ngoài theo manual khác trị số H/D tổng quát trong datasheet; chưa có CAD để xác nhận dung sai.",
+    "Hình dạng đầu nối, tản nhiệt, quạt và bán kính bo là bản dựng minh họa.",
+    "Không dùng model để thiết kế bảo vệ hoặc xác nhận khả năng lệch pha."
+  ],
+  "variants": "5–20 kW dùng một model. Asset không khẳng định mọi công suất có cấu hình cổng/quạt giống nhau.",
+  "note_path": "models/solax-x3-neo-lv/NOTE.md",
+  "glb_path": "models/solax-x3-neo-lv/solax-x3-neo-lv.glb",
+  "preview_path": "models/solax-x3-neo-lv/preview.png",
+  "status": "rendered_and_glb_roundtrip_checked; new designs await user visual review",
+  "validation": {
+    "id": "solax-x3-neo-lv",
+    "bytes": 4207032,
+    "dimensions_mm": [
+      519.9999980255961,
+      743.0000003374182,
+      276.0000001971144
+    ],
+    "meshes": 180,
+    "expected_dimensions_mm": [
+      520,
+      743,
+      276
+    ],
+    "max_envelope_difference_mm": 1.9744038581848145e-06,
+    "envelope_check": "PASS"
+  },
+  "sha256_glb": "1a69017c4721daeeda99defba69ceb98765d67a13fa293ebe4b074e425c3c7fd",
+  "import_provenance": {
+    "project": "Nắng Kể Chuyện",
+    "source_metadata_sha256": "80693271c4d7e842b0ff1ac3f5b379b5188fb57c110e5709b48653230fa65656"
+  }
+}

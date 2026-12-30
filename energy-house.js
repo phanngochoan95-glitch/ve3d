@@ -14,7 +14,7 @@ export function createEnergyHouse(api,parent,{originalPanels=[],outlines=[]}={})
   const roofCut=new T.Plane(new T.Vector3(0,0,-1),0);
   const roofMaterials=new Set();
   function prepareRoofMaterial(mat){
-    const clone=mat.clone();delete clone.userData.energyLibraryShared;
+    const clone=mat.clone();delete clone.userData.energyLibraryShared;delete clone.userData.shared;
     clone.clippingPlanes=opened?[roofCut]:[];clone.clipShadows=true;
     roofMaterials.add(clone);return clone;
   }
@@ -96,6 +96,7 @@ export function createEnergyHouse(api,parent,{originalPanels=[],outlines=[]}={})
       mesh.material=Array.isArray(mesh.material)?mesh.material.map(m=>m.clone()):mesh.material.clone();
       for(const mat of Array.isArray(mesh.material)?mesh.material:[mesh.material]){
         delete mat.userData.energyLibraryShared;
+        delete mat.userData.shared;
         if(mat.metalness!==undefined)mat.metalness=Math.min(mat.metalness,.2);
       }
       mesh.castShadow=false;mesh.receiveShadow=true;

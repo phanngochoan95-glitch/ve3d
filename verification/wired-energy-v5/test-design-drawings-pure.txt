@@ -1,0 +1,11 @@
+PASS three physical A3 landscape SVG sheets use one revision and measured totals
+PASS plan symbols represent actual panels, obstacle class and vector elements
+PASS geometry is drawn at the declared physical scale, not fit without a scale
+PASS user title, IDs and panel labels stay XML text, including script-like input
+PASS approved wording requires an approval name; drafts remain preliminary
+PASS a section intersects a pitched rectangle at interpolated height
+PASS outside and vertex-tangent sections do not invent a segment
+PASS a concave section keeps disjoint spans separated
+PASS section along a reflex boundary keeps its entire boundary extent
+PASS missing and non-finite roof geometry blocks an export
+10/10 drawing checks passed

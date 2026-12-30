@@ -1,0 +1,105 @@
+{
+  "createdAt": "2026-12-30T10:45:03.938Z",
+  "node": "v26.15.1",
+  "scope": "Local logic, geometry, source and synthetic DOM; no browser, CSS layout, GPU or pixel acceptance",
+  "passed": true,
+  "totalChecks": 153,
+  "results": [
+    {
+      "id": "test-design-model",
+      "command": "node tools/test-design-model.mjs",
+      "exitCode": 0,
+      "passed": true,
+      "checks": 21,
+      "log": "test-design-model.txt"
+    },
+    {
+      "id": "test-design-delivery",
+      "command": "node tools/test-design-delivery.mjs",
+      "exitCode": 0,
+      "passed": true,
+      "checks": 23,
+      "log": "test-design-delivery.txt"
+    },
+    {
+      "id": "test-design-transfer",
+      "command": "node tools/test-design-transfer.mjs",
+      "exitCode": 0,
+      "passed": true,
+      "checks": 7,
+      "log": "test-design-transfer.txt"
+    },
+    {
+      "id": "test-design-projects",
+      "command": "node tools/test-design-projects.mjs",
+      "exitCode": 0,
+      "passed": true,
+      "checks": 12,
+      "log": "test-design-projects.txt"
+    },
+    {
+      "id": "test-design-workspace-pure",
+      "command": "node tools/test-design-workspace-pure.mjs",
+      "exitCode": 0,
+      "passed": true,
+      "checks": 10,
+      "log": "test-design-workspace-pure.txt"
+    },
+    {
+      "id": "test-equipment-library",
+      "command": "node tools/test-equipment-library.mjs",
+      "exitCode": 0,
+      "passed": true,
+      "checks": 8,
+      "log": "test-equipment-library.txt"
+    },
+    {
+      "id": "test-sigen-components",
+      "command": "node tools/test-sigen-components.mjs",
+      "exitCode": 0,
+      "passed": true,
+      "checks": 10,
+      "log": "test-sigen-components.txt"
+    },
+    {
+      "id": "test-ld160",
+      "command": "node tools/test-ld160.mjs",
+      "exitCode": 0,
+      "passed": true,
+      "checks": 7,
+      "log": "test-ld160.txt"
+    },
+    {
+      "id": "test-design-drawings-pure",
+      "command": "node tools/test-design-drawings.mjs --pure",
+      "exitCode": 0,
+      "passed": true,
+      "checks": 10,
+      "log": "test-design-drawings-pure.txt"
+    },
+    {
+      "id": "test-energy-model-equipment",
+      "command": "node --test --test-reporter=tap tools/test-energy-model.mjs tools/test-energy-equipment.mjs",
+      "exitCode": 0,
+      "passed": true,
+      "checks": 37,
+      "log": "test-energy-model-equipment.txt"
+    },
+    {
+      "id": "check-inline-js",
+      "command": "node tools/check-inline-js.mjs",
+      "exitCode": 0,
+      "passed": true,
+      "checks": null,
+      "log": "check-inline-js.txt"
+    },
+    {
+      "id": "test-energy-merged-dom",
+      "command": "node tools/test-energy-merged.mjs",
+      "exitCode": 0,
+      "passed": true,
+      "checks": 8,
+      "log": "test-energy-merged-dom.txt"
+    }
+  ]
+}

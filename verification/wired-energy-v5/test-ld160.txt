@@ -1,0 +1,8 @@
+PASS all LD160 imported files match their manifest and exact supplied GLB
+PASS LD160 is a standalone floor battery with nominal 16 kWh, no inverter power
+PASS source conditions preserve Preliminary, IP40 and usable DC distinctions
+PASS LD160 nominal energy receives the entered usable percentage exactly once
+PASS two LD160 units aggregate as batteries and persist model binding through JSON
+PASS manual geometry edits detach LD160 appearance without inventing approval
+PASS reports retain the correct LD160 model and nominal storage energy
+7/7 LD160 checks passed

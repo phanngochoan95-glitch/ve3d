@@ -1,0 +1,233 @@
+TAP version 13
+# GLB bounds (mm): {"solax-x1-hyb-lv":[397.0000147819519,490.00000565983356,201.00000018847408],"solax-x3-neo-lv":[519.9999980255961,743.0000003374182,276.0000001971144],"sigenstor-neo":[800.000011920929,705.0000069588424,235.0000001400709],"longi-620":[1134.0000001043081,2382.000000104308,29.99999966219766],"longi-650":[1134.0000001043081,2382.000000104308,29.99999966219766],"solax-ld160":[356.00000619888306,953.0000006556511,289.00000028312206]}
+# Subtest: six canonical GLBs including LD160 match source checksums and dimensions in Three r160
+ok 1 - six canonical GLBs including LD160 match source checksums and dimensions in Three r160
+  ---
+  duration_ms: 493.6416
+  type: 'test'
+  ...
+# Subtest: panel catalog keeps 620/650 model, power and voltage together
+ok 2 - panel catalog keeps 620/650 model, power and voltage together
+  ---
+  duration_ms: 0.7363
+  type: 'test'
+  ...
+# Subtest: roof instancing retains portrait placement and normals
+ok 3 - roof instancing retains portrait placement and normals
+  ---
+  duration_ms: 157.2012
+  type: 'test'
+  ...
+# Subtest: roof instancing retains landscape placement and normals
+ok 4 - roof instancing retains landscape placement and normals
+  ---
+  duration_ms: 64.4445
+  type: 'test'
+  ...
+# Subtest: switching devices keeps one Sigen assembly, restores generic storage for SolaX
+ok 5 - switching devices keeps one Sigen assembly, restores generic storage for SolaX
+  ---
+  duration_ms: 206.741
+  type: 'test'
+  ...
+# Subtest: closing during asset loading prevents late attachment or hidden design panels
+ok 6 - closing during asset loading prevents late attachment or hidden design panels
+  ---
+  duration_ms: 45.298
+  type: 'test'
+  ...
+# Subtest: rapid device changes accept only the latest selection and preserve cached geometry
+ok 7 - rapid device changes accept only the latest selection and preserve cached geometry
+  ---
+  duration_ms: 52.1885
+  type: 'test'
+  ...
+# Subtest: a custom panel code never receives an unrelated library visual
+ok 8 - a custom panel code never receives an unrelated library visual
+  ---
+  duration_ms: 45.3127
+  type: 'test'
+  ...
+# Subtest: illustrative household allocation never exceeds available power
+ok 9 - illustrative household allocation never exceeds available power
+  ---
+  duration_ms: 1.8579
+  type: 'test'
+  ...
+# Subtest: all interior GLBs load and each powered appliance receives an indicator
+ok 10 - all interior GLBs load and each powered appliance receives an indicator
+  ---
+  duration_ms: 51.3737
+  type: 'test'
+  ...
+# Subtest: grid-only outage turns every interior appliance off, hybrid storage restores them
+ok 11 - grid-only outage turns every interior appliance off, hybrid storage restores them
+  ---
+  duration_ms: 35.9363
+  type: 'test'
+  ...
+# Subtest: partial supply powers priority loads without showing a motor partly running
+ok 12 - partial supply powers priority loads without showing a motor partly running
+  ---
+  duration_ms: 0.2513
+  type: 'test'
+  ...
+# Subtest: cutting the roof preserves PV elevation, wall height and cached source materials
+ok 13 - cutting the roof preserves PV elevation, wall height and cached source materials
+  ---
+  duration_ms: 59.1776
+  type: 'test'
+  ...
+# Subtest: PV runs outside all panel footprints, through DC cabinet then inverter, at every house angle
+ok 14 - PV runs outside all panel footprints, through DC cabinet then inverter, at every house angle
+  ---
+  duration_ms: 176.4325
+  type: 'test'
+  ...
+# Subtest: closing during interior loading leaves no late attached scene
+ok 15 - closing during interior loading leaves no late attached scene
+  ---
+  duration_ms: 29.4161
+  type: 'test'
+  ...
+# Subtest: night keeps a light background with reduced fill and restores renderer exposure on exit
+ok 16 - night keeps a light background with reduced fill and restores renderer exposure on exit
+  ---
+  duration_ms: 33.5863
+  type: 'test'
+  ...
+# Subtest: LD160 is the real library model, connects at its top and switches without duplicating storage
+ok 17 - LD160 is the real library model, connects at its top and switches without duplicating storage
+  ---
+  duration_ms: 110.6944
+  type: 'test'
+  ...
+# Subtest: all ground runs and device entries use right-angle segments and DC PV clears the battery bay
+ok 18 - all ground runs and device entries use right-angle segments and DC PV clears the battery bay
+  ---
+  duration_ms: 672.3244
+  type: 'test'
+  ...
+# Subtest: GRID and EPS directions conserve power independently and no DC cabinet connects to BAT
+ok 19 - GRID and EPS directions conserve power independently and no DC cabinet connects to BAT
+  ---
+  duration_ms: 1.446
+  type: 'test'
+  ...
+# Subtest: powered devices stay identifiable without the former high interior light intensity
+ok 20 - powered devices stay identifiable without the former high interior light intensity
+  ---
+  duration_ms: 38.2433
+  type: 'test'
+  ...
+# Subtest: fit keeps every device and roof inside desktop and phone frames
+ok 21 - fit keeps every device and roof inside desktop and phone frames
+  ---
+  duration_ms: 133.7482
+  type: 'test'
+  ...
+# Subtest: inverters and storage retain library dimensions on both small and large houses
+ok 22 - inverters and storage retain library dimensions on both small and large houses
+  ---
+  duration_ms: 202.0105
+  type: 'test'
+  ...
+# Subtest: Sigen presentation uses separate EC/base and adds BAT only when selected
+ok 23 - Sigen presentation uses separate EC/base and adds BAT only when selected
+  ---
+  duration_ms: 47.57
+  type: 'test'
+  ...
+# Subtest: design and presentation share decoded GLBs and closing either clone preserves shared resources
+ok 24 - design and presentation share decoded GLBs and closing either clone preserves shared resources
+  ---
+  duration_ms: 44.1342
+  type: 'test'
+  ...
+# Subtest: main house board has its own selection and all load current passes through it
+ok 25 - main house board has its own selection and all load current passes through it
+  ---
+  duration_ms: 46.0172
+  type: 'test'
+  ...
+# Subtest: weather art changes with each scenario and rainfall freezes with the pause clock
+ok 26 - weather art changes with each scenario and rainfall freezes with the pause clock
+  ---
+  duration_ms: 28.5458
+  type: 'test'
+  ...
+# Subtest: sun: load, charge and export conserve power
+ok 27 - sun: load, charge and export conserve power
+  ---
+  duration_ms: 2.9436
+  type: 'test'
+  ...
+# Subtest: grid-only inverter stops during an outage, including full sunshine
+ok 28 - grid-only inverter stops during an outage, including full sunshine
+  ---
+  duration_ms: 0.9173
+  type: 'test'
+  ...
+# Subtest: hybrid EPS supplies only available power, reports unmet load
+ok 29 - hybrid EPS supplies only available power, reports unmet load
+  ---
+  duration_ms: 0.781
+  type: 'test'
+  ...
+# Subtest: reserve, empty and full storage enforce direction limits
+ok 30 - reserve, empty and full storage enforce direction limits
+  ---
+  duration_ms: 0.3702
+  type: 'test'
+  ...
+# Subtest: without grid or battery there is no assumed backup
+ok 31 - without grid or battery there is no assumed backup
+  ---
+  duration_ms: 0.1725
+  type: 'test'
+  ...
+# Subtest: zero-export curtails surplus without exporting or charging a full battery
+ok 32 - zero-export curtails surplus without exporting or charging a full battery
+  ---
+  duration_ms: 0.1342
+  type: 'test'
+  ...
+# Subtest: inverter AC rating caps combined PV and battery output
+ok 33 - inverter AC rating caps combined PV and battery output
+  ---
+  duration_ms: 0.1418
+  type: 'test'
+  ...
+# Subtest: all scenario combinations conserve power and forbid opposite simultaneous flows
+ok 34 - all scenario combinations conserve power and forbid opposite simultaneous flows
+  ---
+  duration_ms: 13.3265
+  type: 'test'
+  ...
+# Subtest: invalid inputs cannot produce NaN, negative power or change input objects
+ok 35 - invalid inputs cannot produce NaN, negative power or change input objects
+  ---
+  duration_ms: 0.4077
+  type: 'test'
+  ...
+# Subtest: seven coincident labels including a main-board label fit a phone stage
+ok 36 - seven coincident labels including a main-board label fit a phone stage
+  ---
+  duration_ms: 1.0097
+  type: 'test'
+  ...
+# Subtest: rain is a distinct illustration using the same accepted scenario irradiance as clouds
+ok 37 - rain is a distinct illustration using the same accepted scenario irradiance as clouds
+  ---
+  duration_ms: 29.221
+  type: 'test'
+  ...
+1..37
+# tests 37
+# suites 0
+# pass 37
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3257.3889

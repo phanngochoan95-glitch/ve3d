@@ -1,4 +1,5 @@
-import { loadEquipmentAsset, createRoofEquipment, disposeEnergyObjects } from './energy-equipment.js';
+import { loadEquipmentAsset, createRoofEquipment, disposeEnergyObjects,energyEquipmentSelection } from './energy-equipment.js';
+import { sigenAssembly } from './design-equipment-library.js';
 import { createEnergyHouse } from './energy-house.js';
 import { ENERGY_CONNECTIONS,energyWiringState } from './energy-wiring.js';
 import { createEnergyWeather } from './energy-weather.js';
@@ -61,6 +62,7 @@ export function createEnergyScene(api, services) {
   };
   for (const object of api.scene.children) {
     if (object.isGridHelper || object.type === 'GridHelper' ||
+      object.userData.isDesignOverlay ||
       (object.geometry?.type === 'PlaneGeometry' && Math.abs(object.rotation.x) > 1.5)) hide(object);
   }
   hide(api.sunPathGroup());
@@ -239,7 +241,7 @@ export function createEnergyScene(api, services) {
     }
     if(def.id==='dc'){
       const start=ports.dcOut,end=ports.invPv,y=.30*scale,laneZ=hz+1.25*scale;
-      const approachX=currentEquipment==='sigenstor-neo'?points.inverter.x+.55:end.x;
+      const approachX=currentEquipment==='sigen-neo-ec'?points.inverter.x+.55:end.x;
       return[start,v(start.x,y,start.z),v(start.x,y,laneZ),v(approachX,y,laneZ),v(approachX,y,end.z),v(approachX,end.y,end.z),end];
     }
     if(def.id==='ac'||def.id==='eps'){
@@ -267,7 +269,7 @@ export function createEnergyScene(api, services) {
     }
     if(def.id==='battery'){
       const start=ports.invBat;
-      if(currentEquipment==='sigenstor-neo'){
+      if(currentEquipment==='sigen-neo-ec'){
         const frontZ=originalDevicePoints.inverter.z+.22;
         return[start,v(start.x,start.y,frontZ),v(b.x,start.y,frontZ),v(b.x,b.y,frontZ),b];
       }
@@ -294,21 +296,31 @@ export function createEnergyScene(api, services) {
   }
   refreshAuxiliaryWiring();
 
-  async function setEquipment(inverterId,panelId,batteryId='solax-ld160'){
-    if(!['solax-ld160','generic'].includes(batteryId))throw new Error('Model pin lưu trữ không hợp lệ.');
+  async function setEquipment(inverterId,panelId,batteryId){
+    const selection=energyEquipmentSelection(inverterId,batteryId);
+    ({inverterId,batteryId}=selection);
     const revision=++equipmentRevision;
-    const integrated=inverterId==='sigenstor-neo';
-    const [deviceAsset,panelAsset,batteryAsset]=await Promise.all([loadEquipmentAsset(inverterId),panelId?loadEquipmentAsset(panelId):null,!integrated&&batteryId!=='generic'?loadEquipmentAsset(batteryId):null]);
+    const integrated=selection.sigen;
+    const [assets,panelAsset]=await Promise.all([Promise.all(selection.componentIds.map(loadEquipmentAsset)),panelId?loadEquipmentAsset(panelId):null]);
     if(disposed||revision!==equipmentRevision)return false;
     const replacement=new T.Group();replacement.name='energy-library-equipment';
-    const deviceRoot=deviceAsset.clone(true),magnification=1;
-    deviceRoot.scale.setScalar(magnification);
+    let deviceRoot;
+    if(integrated){
+      deviceRoot=new T.Group();deviceRoot.name='energy-sigen-assembly';
+      const parts=sigenAssembly({includeBattery:selection.hasBattery,x:0,y:0,idFactory:()=>''});
+      for(const part of parts){
+        const model=assets[selection.componentIds.indexOf(part.assetId)].clone(true);
+        model.position.set(part.x+part.width/2-.4,part.y,part.depth/2-.1175);
+        model.userData.energyNode=part.kind==='battery'?'battery':'inverter';deviceRoot.add(model);
+      }
+    }else deviceRoot=assets[0].clone(true);
+    const magnification=1;
     deviceRoot.position.set(originalDevicePoints.inverter.x,integrated?.05:.85,originalDevicePoints.inverter.z);
     deviceRoot.userData.energyNode='inverter';
     deviceRoot.traverse(object=>{if(object.isMesh){object.castShadow=true;object.receiveShadow=true;}});
     replacement.add(deviceRoot);
     if(integrated){
-      const bat=deviceRoot.getObjectByName('SigenStor_Neo_BAT_295mm');
+      const bat=deviceRoot.getObjectByName('sigen-neo-bat');
       if(bat)bat.userData.energyNode='battery';
       box(replacement,[.9,.05,.42],wood.clone(),[originalDevicePoints.inverter.x,.025,originalDevicePoints.inverter.z]);
     }else{
@@ -317,8 +329,8 @@ export function createEnergyScene(api, services) {
       box(replacement,[.53,.025,.025],metal,[deviceRoot.position.x,1.20,deviceRoot.position.z-.18]);
     }
     let batteryRoot=null;
-    if(batteryAsset){
-      batteryRoot=batteryAsset.clone(true);batteryRoot.name='energy-battery-solax-ld160';
+    if(!integrated&&batteryId==='solax-ld160'){
+      batteryRoot=assets[selection.componentIds.indexOf(batteryId)].clone(true);batteryRoot.name='energy-battery-solax-ld160';
       batteryRoot.scale.setScalar(magnification);
       batteryRoot.position.set(originalDevicePoints.battery.x,.05,originalDevicePoints.battery.z);
       batteryRoot.userData.energyNode='battery';
@@ -329,20 +341,20 @@ export function createEnergyScene(api, services) {
     const roofAsset=panelAsset?createRoofEquipment(T,panelAsset,originalPanels,panelId):null;
     if(roofAsset)replacement.add(roofAsset);
     if(equipmentGroup){group.remove(equipmentGroup);disposeEnergyObjects(equipmentGroup);}
-    equipmentGroup=replacement;group.add(replacement);currentEquipment=inverterId;currentBattery=integrated?'integrated':batteryId;
+    equipmentGroup=replacement;group.add(replacement);currentEquipment=inverterId;currentBattery=batteryId;
     house.setPanelAsset(roofAsset);
-    inverter.visible=false;battery.visible=!integrated&&!batteryRoot;
+    inverter.visible=false;battery.visible=!integrated&&batteryId==='generic';
     for(const original of originalPanels){
       if(!saved.visible.has(original))saved.visible.set(original,original.visible);
       original.visible=panelId?false:saved.visible.get(original);
     }
     points.inverter.copy(originalDevicePoints.inverter);points.battery.copy(originalDevicePoints.battery);
     if(integrated){
-      points.inverter.set(deviceRoot.position.x,deviceRoot.position.y+.60,deviceRoot.position.z+.15);
+      points.inverter.set(deviceRoot.position.x,deviceRoot.position.y+.05+(selection.hasBattery?.295:0)+.20,deviceRoot.position.z+.15);
       points.battery.set(deviceRoot.position.x,deviceRoot.position.y+.21,deviceRoot.position.z+.15);
     }else points.inverter.y=deviceRoot.position.y+(inverterId==='solax-x3-neo-lv'?.42:.29);
     const width=integrated?.8:inverterId==='solax-x3-neo-lv'?.52:.397,depth=integrated?.235:inverterId==='solax-x3-neo-lv'?.276:.201;
-    setInverterPorts(deviceRoot.position.y+(integrated?.44:.015),deviceRoot.position.z+depth/2+.03,width);
+    setInverterPorts(deviceRoot.position.y+(integrated?.05+(selection.hasBattery?.295:0)+.08:.015),deviceRoot.position.z+depth/2+.03,width);
     if(batteryRoot){
       batteryRoot.updateMatrixWorld(true);
       const terminal=batteryRoot.getObjectByName('BAT_positive_metal_lip');
@@ -354,7 +366,7 @@ export function createEnergyScene(api, services) {
       wire.tube.geometry.dispose();wire.tube.geometry=new T.TubeGeometry(wire.curve,64,wireRadius,7,false);
     }
     refreshAuxiliaryWiring();
-    batteryBreaker.visible=!integrated;bmsLine.visible=!integrated&&batteryId==='solax-ld160';
+    batteryBreaker.visible=!integrated&&selection.hasBattery;bmsLine.visible=!integrated&&batteryId==='solax-ld160';
     if(lastFlow)update(lastFlow);
     fit();
     return true;
@@ -372,8 +384,8 @@ export function createEnergyScene(api, services) {
 
   function fit() {
     const bounds=new T.Box3().setFromObject(api.houseGroup);
-    for(const object of [equipmentGroup,inverter,battery,bus,epsBoard,mainBoard,pole])if(object)bounds.expandByObject(object);
-    for(const wire of wires)for(const point of routeFor(wire))bounds.expandByPoint(point);
+    for(const object of [equipmentGroup,inverter,battery,bus,epsBoard,mainBoard,pole])if(object?.visible)bounds.expandByObject(object);
+    for(const wire of wires){if(wire.id==='battery'&&currentBattery==='none')continue;for(const point of routeFor(wire))bounds.expandByPoint(point);}
     bounds.expandByScalar(.4*scale);
     const center=bounds.getCenter(new T.Vector3());
     api.controls.dispatchEvent({ type: 'start' });
@@ -397,9 +409,10 @@ export function createEnergyScene(api, services) {
   function update(flow) {
     lastFlow=flow;
     const wiring=energyWiringState(flow),values=wiring.powers;
+    if(currentBattery==='none')wiring.visible.delete('battery');
     house.update(flow);
     epsBoard.visible=wiring.hybrid;
-    batteryBreaker.visible=wiring.visible.has('battery')&&currentEquipment!=='sigenstor-neo';
+    batteryBreaker.visible=wiring.visible.has('battery')&&currentEquipment!=='sigen-neo-ec';
     bmsLine.visible=batteryBreaker.visible&&currentBattery==='solax-ld160';
     for (const wire of wires) {
       wire.power = values[wire.id];
@@ -472,7 +485,7 @@ export function createEnergyScene(api, services) {
   const projected = new T.Vector3();
   function project(key) {
     projected.copy(points[key]);
-    projected.y += key === 'grid' ? 1.65 * scale : key === 'pv' ? 0.5 : key==='main'?.45:currentEquipment==='sigenstor-neo'&&['inverter','battery'].includes(key) ? .15 : .35;
+    projected.y += key === 'grid' ? 1.65 * scale : key === 'pv' ? 0.5 : key==='main'?.45:currentEquipment==='sigen-neo-ec'&&['inverter','battery'].includes(key) ? .15 : .35;
     projected.project(api.camera);
     return { x: projected.x, y: projected.y, visible: projected.z > -1 && projected.z < 1 && Math.abs(projected.x) < 1.05 && Math.abs(projected.y) < 1.05 };
   }

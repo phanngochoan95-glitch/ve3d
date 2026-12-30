@@ -1,0 +1,24 @@
+PASS empty legacy scenes remain usable with unknown load, price and equipment
+PASS normalization is independent and survives design model/JSON roundtrip
+PASS reject missing dimensions, duplicates, nonfinite and string numbers
+PASS verified models require a dated reference and real dates
+PASS invalid optional objects are rejected rather than silently discarded
+PASS physical overlap is detected and boundary contact is permitted
+PASS outside wall and manufacturer gaps are checked separately
+PASS one model with conflicting specs cannot silently share one BoM row
+PASS BoM aggregates quantities while retaining source object IDs
+PASS grouped BoM retains every reference and never promotes an unverified item
+PASS specific yield applies annual shading exactly once, without multiplying PR/orientation
+PASS irradiation takes precedence and PR has the expected linear effect
+PASS external energy inputs require a reference and complete twelve months
+PASS monthly generation, load and battery losses conserve energy
+PASS missing battery capacity prevents fabricated self-use and savings
+PASS zero load and zero sun yield zero savings without infinite payback
+PASS cashflow applies degradation and recurring maintenance transparently
+PASS transfer accepts confirmed 640 W and other models with matching capacity
+PASS transfer rejects stale or unconfirmed specs and malformed power
+PASS A/B keeps equipment and financial assumptions in independent snapshots
+PASS reports escape user text and isolate internal warnings from customer output
+PASS three report types share model, identity and snapshot; input remains unchanged
+PASS elevation shows wall dimensions and derives numbered device blocks
+23/23 delivery checks passed

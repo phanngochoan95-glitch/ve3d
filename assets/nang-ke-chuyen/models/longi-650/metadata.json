@@ -1,0 +1,126 @@
+{
+  "id": "longi-650",
+  "brand": "LONGi",
+  "title": "LONGi 650 W",
+  "subtitle": "Hi-MO X10 · LR8-66HVD-650M",
+  "type": "panel650",
+  "category": "Tấm quang điện",
+  "badge": "Đã đối chiếu trang ảnh gốc",
+  "dimensions_mm": [
+    1134,
+    2382,
+    30
+  ],
+  "dimension_label": "Rộng × dài × dày khung",
+  "power_label": "650 Wp · Hi-MO X10",
+  "sources": [
+    {
+      "document_id": "doc-021-longi-himo-x10-lr8-66hvd-650m-30-30-15frame-scientist-bgv03-20260509-en",
+      "name": "Longi Himo X10 LR8-66HVD 650M （30-30&15Frame）- Scientist - BGV03 20260509- EN.pdf",
+      "pages": [
+        1,
+        2
+      ],
+      "purpose": "Datasheet LR8-66HVD 640–670M Scientist, BGV03 20260509; OCR đối chiếu trang ảnh",
+      "sha256": "dceed34778555fd8b841b3563b0099a6ef897ea9aac3a0568d4bfa045f1f60b9",
+      "relative": "Longi 620 và 650\\Longi Himo X10 LR8-66HVD 650M （30-30&15Frame）- Scientist - BGV03 20260509- EN.pdf"
+    },
+    {
+      "document_id": "doc-015-1-limited-warranty-for-longi-hi-mox10-solar-modules-distributed-generation-",
+      "name": "1.Limited Warranty for LONGi Hi-MOX10 Solar Modules (Distributed Generation Market))-20260815.pdf",
+      "pages": [],
+      "purpose": "Bảo hành Hi-MO X10: phải kiểm tra điều kiện/đối tượng áp dụng",
+      "sha256": "3faa1a97e7457da08e32dd23e1d18f16f064f50031417fe8a4b91ccb525d70a3",
+      "relative": "Longi 620 và 650\\1.Limited Warranty for LONGi Hi-MOX10 Solar Modules (Distributed Generation Market))-20260815.pdf"
+    },
+    {
+      "document_id": "doc-016-2-installation-manual-for-longi-solar-pv-modules-dgbg-only-v3-1-202511",
+      "name": "2.Installation Manual for LONGi Solar PV Modules（DGBG Only）V3.1 202511.pdf",
+      "pages": [],
+      "purpose": "Manual chung: kiểm tra danh sách model trước khi áp dụng",
+      "sha256": "42912ee8ebead11075635d77a1d4546794dd9b83ac71d634932630c65e93d48d",
+      "relative": "Longi 620 và 650\\2.Installation Manual for LONGi Solar PV Modules（DGBG Only）V3.1 202511.pdf"
+    }
+  ],
+  "facts": [
+    {
+      "label": "Model đại diện",
+      "value": "LR8-66HVD-650M, Hi-MO X10 Scientist, HPBC 2.0",
+      "source": "DS p1–2"
+    },
+    {
+      "label": "Kích thước / khối lượng",
+      "value": "2382 × 1134 × 30 mm; 32,5 kg",
+      "source": "DS p2"
+    },
+    {
+      "label": "Cell / kính",
+      "value": "132 half-cell (6 × 22); kính kép 2,0 + 2,0 mm",
+      "source": "DS p2"
+    },
+    {
+      "label": "Điện STC – 650 W",
+      "value": "Voc 49,72 V; Isc 16,54 A; Vmp 40,98 V; Imp 15,86 A",
+      "source": "DS p2, cột 650M"
+    },
+    {
+      "label": "Hiệu suất model",
+      "value": "24,06%; 24,80% là mức tối đa của dải, không phải 650M",
+      "source": "DS p2"
+    },
+    {
+      "label": "Hệ số nhiệt",
+      "value": "Pmax −0,260%/°C; Voc −0,200%/°C; Isc +0,050%/°C",
+      "source": "DS p2"
+    },
+    {
+      "label": "Phân biệt công suất",
+      "value": "Cao hơn mẫu 620M trong thư viện 30 W ở STC; không suy thành chênh sản lượng cố định",
+      "source": "Hai datasheet p2"
+    }
+  ],
+  "remember": [
+    "Datasheet là bản ảnh; các giá trị cốt lõi đã đọc lại trực tiếp tại trang 2, không lấy nguyên OCR lỗi.",
+    "Mặt trước HPBC không vẽ busbar bạc như cell thông thường; giữ khác biệt nhận diện với Hi-MO 7.",
+    "Không lấy hiệu suất tối đa 24,80% cho mẫu 650M; cột 650M là 24,06%.",
+    "Bảng rear gain tham chiếu bản 645 W; không gọi là thông số riêng 650M.",
+    "Tuyên bố chống bóng che trong brochure có điều kiện thử nghiệm; không diễn đạt thành miễn ảnh hưởng bóng che."
+  ],
+  "ideas": [
+    "So sánh 620 và 650 trên cùng diện tích khung, chỉ rõ khác công nghệ và điện STC.",
+    "Cảnh cận mặt trước đen và mặt sau để giải thích back contact.",
+    "Video phân biệt số lớn nhất trên đầu datasheet với cột đúng model."
+  ],
+  "limits": [
+    "Khung, bố trí 6 × 22 và diện mạo bám tài liệu; vi cấu trúc cell, dây và đầu nối được giản lược.",
+    "Dữ liệu trong note là số liệu hãng, không phải kết quả đo độc lập.",
+    "Không dùng model để suy ra công suất lắp mái hoặc sản lượng nếu chưa có thiết kế/điều kiện."
+  ],
+  "variants": "Chỉ 650M trong dải 640–670M, không sinh thêm bản theo công suất.",
+  "note_path": "models/longi-650/NOTE.md",
+  "glb_path": "models/longi-650/longi-650.glb",
+  "preview_path": "models/longi-650/preview.png",
+  "status": "rendered_and_glb_roundtrip_checked; new designs await user visual review",
+  "validation": {
+    "id": "longi-650",
+    "bytes": 798960,
+    "dimensions_mm": [
+      1134.0000001043081,
+      2382.000000104308,
+      29.99999966219766
+    ],
+    "meshes": 22,
+    "expected_dimensions_mm": [
+      1134,
+      2382,
+      30
+    ],
+    "max_envelope_difference_mm": 3.378023407663022e-07,
+    "envelope_check": "PASS"
+  },
+  "sha256_glb": "5acb767bd8cd51b48e5430e8f9009a394a7ceb0f301e5e5b5d75f2f4499df1f4",
+  "import_provenance": {
+    "project": "Nắng Kể Chuyện",
+    "source_metadata_sha256": "b10a223882200b18873900fd06d32de5e2e020278ef39ea6b8929aa8c9df3a5c"
+  }
+}

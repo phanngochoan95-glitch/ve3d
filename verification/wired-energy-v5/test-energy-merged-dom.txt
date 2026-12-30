@@ -1,0 +1,9 @@
+PASS designer and presentation boot together from the actual inline module
+PASS opening, controls and closing preserve design, delivery and revision
+PASS drawing keyboard and pointer tools are blocked only during presentation
+PASS Sigen defaults to EC plus base with no hidden battery power
+PASS optional Sigen BAT adds one component and removing it disables charge and discharge
+PASS panel changes from either UI use one specification, history and source
+PASS custom geometry and A3 drawing contents survive a presentation round trip
+PASS the synthetic DOM reports no uncaught application event errors
+8/8 merged synthetic-DOM checks passed (no GPU/pixel/CSS-layout test)
